@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DevToolbox - 程序员实用工具箱</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-hover: #0284c7;
+            --border: #334155;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warn: #f59e0b;
+            --scroll-track: rgba(15, 23, 42, 0.55);
+            --scroll-thumb: rgba(100, 116, 139, 0.45);
+            --scroll-thumb-hover: rgba(56, 189, 248, 0.72);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Fira Code", monospace, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); display: flex; min-height: 100vh; width: 100%; overflow-x: hidden; }
+
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: var(--scroll-thumb) transparent;
+        }
+        *::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        *::-webkit-scrollbar-track {
+            background: var(--scroll-track);
+            border-radius: 999px;
+        }
+        *::-webkit-scrollbar-thumb {
+            background: var(--scroll-thumb);
+            border-radius: 999px;
+            border: 2px solid transparent;
+            background-clip: content-box;
+            transition: background-color 0.2s ease;
+        }
+        *::-webkit-scrollbar-thumb:hover {
+            background: var(--scroll-thumb-hover);
+            border: 1px solid transparent;
+            background-clip: content-box;
+        }
+        *::-webkit-scrollbar-corner {
+            background: transparent;
+        }
+
+        .sidebar { width: 240px; background: var(--card-bg); border-right: 1px solid var(--border); padding: 20px 0; display: flex; flex-direction: column; flex-shrink: 0; max-height: 100vh; overflow-y: auto; }
+        .logo { font-size: 1.25rem; font-weight: bold; color: var(--accent); padding: 0 20px 20px; border-bottom: 1px solid var(--border); margin-bottom: 15px; }
+        .nav-item { padding: 12px 20px; cursor: pointer; color: var(--text-muted); transition: 0.2s; font-size: 0.95rem; white-space: nowrap; }
+        .nav-item:hover { background: rgba(56, 189, 248, 0.1); color: var(--text-main); }
+        .nav-item.active { background: rgba(56, 189, 248, 0.15); color: var(--accent); border-right: 3px solid var(--accent); font-weight: 600; }
+
+        .main { flex: 1; padding: clamp(16px, 2.5vw, 32px); width: 100%; max-width: 100%; min-width: 0; }
+        .panel { display: none; animation: fadeIn 0.2s ease-in-out; width: 100%; min-width: 0; }
+        .panel.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        h2 { margin-bottom: 20px; font-size: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+        .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: clamp(14px, 2vw, 22px); margin-bottom: 20px; width: 100%; min-width: 0; }
+        .row { display: flex; gap: 12px; margin-bottom: 15px; align-items: center; flex-wrap: wrap; min-width: 0; }
+        .split-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; width: 100%; min-width: 0; }
+        .split-grid > div { min-width: 0; }
+
+        input[type="text"], input[type="number"], textarea, select {
+            background: var(--bg-color); border: 1px solid var(--border); color: var(--text-main);
+            padding: 10px 12px; border-radius: 6px; font-size: 0.95rem; outline: none; width: 100%; min-width: 0;
+            font-family: "Fira Code", Consolas, monospace;
+        }
+        input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+        textarea { min-height: 140px; resize: vertical; }
+        .diff-textarea { min-height: 220px; }
+        .http-textarea { min-height: 130px; }
+        .http-res-textarea { min-height: 240px; }
+
+        /* 快捷请求专属自适应布局 */
+        .http-url-bar { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; margin-bottom: 14px; width: 100%; min-width: 0; }
+        .http-method-select { width: 128px; flex: 0 0 auto; }
+        .http-url-input { flex: 1 1 260px; min-width: 0; }
+        .http-send-btn { flex: 0 0 auto; }
+        .http-proxy-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; width: 100%; min-width: 0; }
+        .http-proxy-input { flex: 1 1 260px; min-width: 0; }
+
+        button {
+            background: var(--accent); color: #0f172a; border: none; padding: 10px 18px;
+            border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s; white-space: nowrap;
+        }
+        button:hover { background: var(--accent-hover); color: #fff; }
+        button.secondary { background: var(--border); color: var(--text-main); }
+        button.secondary:hover { background: #475569; }
+        button.preset-btn { padding: 6px 12px; font-size: 0.84rem; background: rgba(56, 189, 248, 0.14); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35); }
+        button.preset-btn:hover { background: var(--accent); color: #0f172a; }
+        button.small-btn { padding: 6px 10px; font-size: 0.82rem; }
+        button.danger-btn { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+        button.danger-btn:hover { background: var(--danger); color: #fff; }
+
+        .live-clock { font-size: 1.8rem; font-weight: bold; color: var(--success); font-family: monospace; }
+        .result-box { background: var(--bg-color); padding: 12px; border-radius: 6px; border: 1px solid var(--border); margin-top: 10px; word-break: break-all; font-family: monospace; position: relative; }
+        .label { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 6px; display: block; }
+        .checkbox-group { display: flex; gap: 15px; flex-wrap: wrap; }
+        .checkbox-group label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+        .error-msg { color: var(--danger); font-size: 0.9rem; margin-top: 8px; }
+        .toast { position: fixed; bottom: 24px; right: 24px; background: var(--success); color: #0f172a; padding: 10px 16px; border-radius: 6px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 99; }
+        .toast.show { opacity: 1; }
+
+        /* 请求头键值对编辑器 */
+        .kv-header-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: space-between; margin-bottom: 8px; min-width: 0; }
+        .kv-header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .kv-box {
+            background: var(--bg-color);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 10px;
+            max-height: 220px;
+            overflow-y: auto;
+            width: 100%;
+            min-width: 0;
+        }
+        .kv-row {
+            display: grid;
+            grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) auto;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 8px;
+            min-width: 0;
+        }
+        .kv-row:last-child { margin-bottom: 0; }
+        .kv-row input[type="text"] { padding: 7px 10px; font-size: 0.85rem; min-width: 0; }
+        .kv-status { font-size: 0.8rem; color: var(--text-muted); min-height: 18px; margin-top: 4px; word-break: break-word; }
+        .kv-status.err { color: #f87171; }
+
+        .http-meta { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; font-size: 0.88rem; }
+        .badge { padding: 3px 9px; border-radius: 999px; font-weight: 600; font-family: monospace; }
+        .badge-ok { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
+        .badge-warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
+        .badge-err { background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+        .badge-info { background: rgba(56, 189, 248, 0.15); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35); }
+
+        .diff-summary { display: flex; gap: 16px; font-size: 0.9rem; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+        .diff-stat-add { color: #34d399; font-weight: 600; }
+        .diff-stat-del { color: #f87171; font-weight: 600; }
+        .diff-stat-same { color: var(--text-muted); }
+        .diff-hint { font-size: 0.8rem; color: var(--text-muted); margin-left: auto; }
+
+        .diff-container {
+            position: relative;
+            display: flex;
+            background: var(--bg-color);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            height: 460px;
+            overflow: hidden;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+        }
+        .diff-viewer {
+            flex: 1;
+            min-width: 0;
+            overflow: auto;
+            font-family: "Fira Code", Consolas, monospace;
+            font-size: 0.88rem;
+            padding: 6px 10px 6px 0;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(148, 163, 184, 0.35) rgba(15, 23, 42, 0.4);
+        }
+        .diff-viewer::-webkit-scrollbar { width: 7px; height: 7px; }
+        .diff-viewer::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.45); }
+        .diff-viewer::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+        .diff-viewer::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.65); }
+
+        .diff-line { display: flex; padding: 2px 10px; white-space: pre; line-height: 1.5; border-left: 3px solid transparent; }
+        .diff-line.add { background: rgba(16, 185, 129, 0.14); border-left-color: #10b981; color: #a7f3d0; }
+        .diff-line.del { background: rgba(239, 68, 68, 0.14); border-left-color: #ef4444; color: #fecaca; }
+        .diff-line.same { color: var(--text-muted); }
+        .diff-lineno { display: inline-block; width: 42px; color: #64748b; user-select: none; flex-shrink: 0; }
+        .diff-sign { display: inline-block; width: 18px; user-select: none; flex-shrink: 0; font-weight: bold; }
+
+        .diff-minimap {
+            position: relative;
+            width: 18px;
+            height: 100%;
+            background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.88));
+            border-left: 1px solid var(--border);
+            flex-shrink: 0;
+            cursor: pointer;
+            user-select: none;
+            touch-action: none;
+        }
+        .diff-minimap:hover { border-left-color: rgba(56, 189, 248, 0.45); }
+        .minimap-mark { position: absolute; left: 3px; right: 3px; min-height: 3px; border-radius: 999px; pointer-events: none; }
+        .minimap-mark.add { background: #10b981; box-shadow: 0 0 4px rgba(16, 185, 129, 0.55); }
+        .minimap-mark.del { background: #ef4444; box-shadow: 0 0 4px rgba(239, 68, 68, 0.55); }
+        .minimap-viewport {
+            position: absolute;
+            left: 1px;
+            right: 1px;
+            top: 0;
+            height: 40px;
+            border: 1px solid rgba(56, 189, 248, 0.85);
+            background: rgba(56, 189, 248, 0.15);
+            border-radius: 4px;
+            pointer-events: none;
+            transition: top 0.04s linear;
+        }
+
+        /* 竖屏 / 窄屏响应式适配 */
+        @media (max-width: 820px), (orientation: portrait) and (max-width: 1024px) {
+            body { flex-direction: column; }
+            .sidebar {
+                width: 100%;
+                max-height: none;
+                flex-direction: row;
+                align-items: center;
+                overflow-x: auto;
+                overflow-y: hidden;
+                padding: 10px 12px;
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+                gap: 6px;
+                position: sticky;
+                top: 0;
+                z-index: 20;
+            }
+            .logo { padding: 4px 12px 4px 4px; margin-bottom: 0; border-bottom: none; border-right: 1px solid var(--border); font-size: 1.05rem; flex-shrink: 0; }
+            .nav-item { padding: 8px 12px; border-radius: 6px; font-size: 0.88rem; }
+            .nav-item.active { border-right: none; background: rgba(56, 189, 248, 0.18); }
+            .main { padding: 16px 14px 28px; max-width: 100%; }
+            h2 { font-size: 1.25rem; margin-bottom: 14px; }
+            .card { padding: 14px; margin-bottom: 14px; }
+            .split-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+            .http-method-select { width: 100%; }
+            .http-send-btn { width: 100%; }
+            .kv-row { grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; }
+            .diff-textarea { min-height: 150px; }
+            .diff-hint { width: 100%; margin-left: 0; }
+            .diff-container { height: 56vh; min-height: 300px; max-height: 540px; }
+            .diff-viewer { font-size: 0.8rem; }
+            .diff-lineno { width: 34px; }
+            .diff-minimap { width: 22px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <div class="logo">⚡ DevToolbox</div>
+    <div class="nav-item active" onclick="switchTab('timestamp', this)">🕒 时间戳转换</div>
+    <div class="nav-item" onclick="switchTab('json', this)">📦 JSON 格式化/压缩</div>
+    <div class="nav-item" onclick="switchTab('codec', this)">🔄 编码 / 解码</div>
+    <div class="nav-item" onclick="switchTab('crypto', this)">🔐 随机密码 & UUID</div>
+    <div class="nav-item" onclick="switchTab('hash', this)">🛡️ 哈希摘要 (Hash)</div>
+    <div class="nav-item" onclick="switchTab('uid', this)">🔢 UID 批量分隔</div>
+    <div class="nav-item" onclick="switchTab('diff', this)">🔍 代码段比对</div>
+    <div class="nav-item" onclick="switchTab('http', this)">🚀 快捷请求</div>
+</div>
+
+<div class="main">
+    <!-- 1. 时间戳面板 -->
+    <div id="panel-timestamp" class="panel active">
+        <h2>🕒 Unix 时间戳转换</h2>
+        <div class="card">
+            <span class="label">目标时区选择：</span>
+            <div class="row" style="margin-bottom: 0;">
+                <select id="tz-select" onchange="onTimezoneChange()" style="max-width: 380px;">
+                    <option value="Asia/Singapore" selected>新加坡时间 (Asia/Singapore, UTC+8)</option>
+                    <option value="Asia/Shanghai">北京时间 (Asia/Shanghai, UTC+8)</option>
+                    <option value="Asia/Tokyo">东京时间 (Asia/Tokyo, UTC+9)</option>
+                    <option value="Asia/Kolkata">印度标准时间 (Asia/Kolkata, UTC+5:30)</option>
+                    <option value="Europe/London">伦敦时间 (Europe/London, UTC+0/BST)</option>
+                    <option value="Europe/Berlin">柏林时间 (Europe/Berlin, UTC+1/CEST)</option>
+                    <option value="America/New_York">纽约时间 (America/New_York, UTC-5/EDT)</option>
+                    <option value="America/Los_Angeles">洛杉矶时间 (America/Los_Angeles, UTC-8/PDT)</option>
+                    <option value="UTC">协调世界时 (UTC, +00:00)</option>
+                </select>
+                <button class="secondary" onclick="setNowDateInput()">填入当前时区时间</button>
+            </div>
+        </div>
+        <div class="card">
+            <span class="label">当前实时 Unix 时间戳 (秒)：</span>
+            <div class="row">
+                <div class="live-clock" id="live-ts">加载中...</div>
+                <button class="secondary" onclick="copyText(document.getElementById('live-ts').innerText)">复制时间戳</button>
+            </div>
+        </div>
+        <div class="card">
+            <span class="label" id="ts-to-date-label">时间戳 ➔ 所选时区时间 (支持 10位秒 / 13位毫秒)</span>
+            <div class="row">
+                <input type="text" id="ts-input" placeholder="输入时间戳，例如: 1735689600" style="flex: 1;">
+                <button onclick="convertTs('to_date')">转换</button>
+            </div>
+            <div class="result-box" id="ts-to-date-res">等待转换...</div>
+        </div>
+        <div class="card">
+            <span class="label" id="date-to-ts-label">所选时区时间 ➔ 时间戳 (格式: YYYY-MM-DD HH:MM:SS)</span>
+            <div class="row">
+                <input type="text" id="date-input" placeholder="例如: 2026-12-02 12:00:00" style="flex: 1;">
+                <button onclick="convertTs('to_ts')">转换</button>
+            </div>
+            <div class="result-box" id="date-to-ts-res">等待转换...</div>
+        </div>
+    </div>
+
+    <!-- 2. JSON 格式化面板 -->
+    <div id="panel-json" class="panel">
+        <h2>📦 JSON 解析与格式化</h2>
+        <div class="card">
+            <span class="label">输入原始 JSON 字符串：</span>
+            <textarea id="json-input" placeholder='{"name":"DevToolbox","active":true,"items":[1,2,3]}'></textarea>
+            <div class="row" style="margin-top: 15px;">
+                <button onclick="processJson('format')">美化格式化 (4空格)</button>
+                <button class="secondary" onclick="processJson('minify')">压缩成一行</button>
+                <button class="secondary" onclick="copyText(document.getElementById('json-output').value)">复制结果</button>
+            </div>
+            <div id="json-err" class="error-msg"></div>
+            <span class="label" style="margin-top: 15px;">处理结果：</span>
+            <textarea id="json-output" readonly placeholder="格式化后的结果将显示在这里..."></textarea>
+        </div>
+    </div>
+
+    <!-- 3. 编码/解码面板 -->
+    <div id="panel-codec" class="panel">
+        <h2>🔄 常用编码与解码 (Base64 / URL / Unicode)</h2>
+        <div class="card">
+            <div class="row">
+                <select id="codec-type" style="width: 220px;">
+                    <option value="base64">Base64 编解码</option>
+                    <option value="url">URL 编解码</option>
+                    <option value="unicode">Unicode 转义 (\uXXXX)</option>
+                </select>
+                <button onclick="processCodec('encode')">编码 (Encode)</button>
+                <button class="secondary" onclick="processCodec('decode')">解码 (Decode)</button>
+            </div>
+            <span class="label">输入内容：</span>
+            <textarea id="codec-input" placeholder="输入需要编码或解码的文本..."></textarea>
+            <span class="label" style="margin-top: 15px;">输出结果：</span>
+            <textarea id="codec-output" readonly></textarea>
+            <button class="secondary" style="margin-top: 10px;" onclick="copyText(document.getElementById('codec-output').value)">复制结果</button>
+        </div>
+    </div>
+
+    <!-- 4. 随机密码 & UUID 面板 -->
+    <div id="panel-crypto" class="panel">
+        <h2>🔐 高强度随机密码 & UUID 生成</h2>
+        <div class="card">
+            <span class="label">密码长度：<strong id="pwd-len-val">16</strong> 位</span>
+            <input type="range" id="pwd-len" min="6" max="64" value="16" oninput="document.getElementById('pwd-len-val').innerText=this.value" style="width: 100%; margin-bottom: 15px;">
+            <div class="checkbox-group" style="margin-bottom: 15px;">
+                <label><input type="checkbox" id="chk-upper" checked> 大写字母 (A-Z)</label>
+                <label><input type="checkbox" id="chk-lower" checked> 小写字母 (a-z)</label>
+                <label><input type="checkbox" id="chk-digits" checked> 数字 (0-9)</label>
+                <label><input type="checkbox" id="chk-symbols" checked> 特殊符号 (!@#$%^&*)</label>
+            </div>
+            <div class="row">
+                <button onclick="genPassword()">生成随机密码</button>
+                <button class="secondary" onclick="copyText(document.getElementById('pwd-res').innerText)">复制密码</button>
+            </div>
+            <div class="result-box" id="pwd-res" style="font-size: 1.2rem; color: var(--accent);">点击按钮生成</div>
+        </div>
+
+        <div class="card">
+            <span class="label">UUID v4 批量生成</span>
+            <div class="row">
+                <button onclick="genUuid()">生成 5 个 UUID</button>
+            </div>
+            <textarea id="uuid-res" readonly style="min-height: 120px;"></textarea>
+        </div>
+    </div>
+
+    <!-- 5. 哈希摘要面板 -->
+    <div id="panel-hash" class="panel">
+        <h2>🛡️ 文本哈希摘要计算 (MD5 / SHA)</h2>
+        <div class="card">
+            <span class="label">输入明文内容：</span>
+            <textarea id="hash-input" placeholder="输入文本实时计算哈希值..." oninput="calcHash()"></textarea>
+            <div style="margin-top: 15px;">
+                <span class="label">MD5 (32位小写):</span>
+                <div class="result-box" id="hash-md5">-</div>
+                <span class="label" style="margin-top: 10px;">SHA-1:</span>
+                <div class="result-box" id="hash-sha1">-</div>
+                <span class="label" style="margin-top: 10px;">SHA-256:</span>
+                <div class="result-box" id="hash-sha256">-</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. UID 批量分隔面板 -->
+    <div id="panel-uid" class="panel">
+        <h2>🔢 UID 复制粘贴自动逗号分隔</h2>
+        <div class="card">
+            <div class="row checkbox-group">
+                <label><input type="checkbox" id="uid-quote" onchange="formatUidList()"> 包裹单引号 (SQL IN 格式)</label>
+                <label><input type="checkbox" id="uid-dedup" checked onchange="formatUidList()"> 自动去重</label>
+                <button class="secondary" onclick="formatUidList()">重新生成</button>
+                <button onclick="copyText(document.getElementById('uid-output').value)">复制结果</button>
+            </div>
+            <span class="label">直接把数据库复制的 UID 粘贴到下方（支持换行、空格、制表符、逗号混合）：</span>
+            <textarea id="uid-input" placeholder="例如从数据库复制的一列：&#10;10001&#10;10002&#10;10003" onpaste="setTimeout(formatUidList, 0)" oninput="formatUidList()"></textarea>
+            <span class="label" style="margin-top: 15px;">自动分隔结果（共 <strong id="uid-count">0</strong> 个）：</span>
+            <textarea id="uid-output" readonly placeholder="粘贴后自动生成..."></textarea>
+        </div>
+    </div>
+
+    <!-- 7. 代码段比对面板 -->
+    <div id="panel-diff" class="panel">
+        <h2>🔍 代码段比对 (Diff)</h2>
+        <div class="card">
+            <div class="row checkbox-group">
+                <label><input type="checkbox" id="diff-ignore-ws"> 忽略行尾空白</label>
+                <label><input type="checkbox" id="diff-ignore-blank"> 忽略空行</label>
+                <button onclick="runDiff()">开始比对</button>
+                <button class="secondary" onclick="clearDiff()">清空</button>
+                <button class="secondary" onclick="copyText(lastUnifiedDiff)">复制 Unified Diff</button>
+            </div>
+            <div class="split-grid">
+                <div>
+                    <span class="label">原始代码 / 旧文本</span>
+                    <textarea id="diff-old" class="diff-textarea" placeholder="粘贴修改前的代码或文本..."></textarea>
+                </div>
+                <div>
+                    <span class="label">修改后代码 / 新文本</span>
+                    <textarea id="diff-new" class="diff-textarea" placeholder="粘贴修改后的代码或文本..."></textarea>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="diff-summary" id="diff-summary">
+                <span class="diff-stat-same">等待比对...</span>
+                <span class="diff-hint">右侧标尺：绿=新增，红=删除，点击/拖动快速定位</span>
+            </div>
+            <div class="diff-container">
+                <div class="diff-viewer" id="diff-viewer" onscroll="syncMinimapViewport()">
+                    <div class="diff-line same"><span class="diff-sign"> </span>点击“开始比对”查看差异明细</div>
+                </div>
+                <div class="diff-minimap" id="diff-minimap" onclick="jumpByMinimap(event)" onmousedown="startMinimapDrag(event)" ontouchstart="startMinimapTouch(event)" ontouchmove="moveMinimapTouch(event)" ontouchend="endMinimapTouch()">
+                    <div id="minimap-marks"></div>
+                    <div class="minimap-viewport" id="minimap-viewport"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 8. 快捷请求 (HTTP 调试 + VPN 代理 + 双模式 Headers + 自适应宽度) 面板 -->
+    <div id="panel-http" class="panel">
+        <h2>🚀 快捷请求 (HTTP 调试)</h2>
+        <div class="card">
+            <span class="label">快捷预设：</span>
+            <div class="row" style="margin-bottom: 14px; gap: 8px;">
+                <button class="preset-btn" onclick="applyHttpPreset('get_todo')">GET 示例 Todo</button>
+                <button class="preset-btn" onclick="applyHttpPreset('post_json')">POST JSON 示例</button>
+                <button class="preset-btn" onclick="applyHttpPreset('local_uuid')">POST 本机生成 UUID</button>
+            </div>
+
+            <div class="http-proxy-bar">
+                <input type="text" id="http-vpn-proxy" class="http-proxy-input" value="http://127.0.0.1:7890" placeholder="VPN 本地代理地址，留空则直连；支持 http://127.0.0.1:7890">
+                <button class="secondary" onclick="applyVpnPreset('7890')">Clash 7890</button>
+                <button class="secondary" onclick="applyVpnPreset('none')">清空代理(直连)</button>
+                <button class="preset-btn" onclick="toggleCurlImport()">导入 cURL</button>
+                <button class="secondary" onclick="exportCurlCommand()">导出 cURL</button>
+            </div>
+
+            <div class="http-url-bar">
+                <select id="http-method" class="http-method-select" onchange="onHttpMethodChange()">
+                    <option value="GET" selected>GET</option>
+                    <option value="POST">POST</option>
+                    <option value="PUT">PUT</option>
+                    <option value="PATCH">PATCH</option>
+                    <option value="DELETE">DELETE</option>
+                </select>
+                <input type="text" id="http-url" class="http-url-input" value="https://jsonplaceholder.typicode.com/todos/1" placeholder="输入请求 URL，例如: https://api.example.com/v1/items">
+                <button class="http-send-btn" onclick="sendHttpRequest()">发送请求</button>
+            </div>
+
+            <div id="http-curl-import-box" style="display: none; background: var(--bg-color); border: 1px solid var(--border); border-radius: 6px; padding: 12px; margin-bottom: 14px;">
+                <span class="label">粘贴 cURL 命令（支持浏览器 Copy as cURL 多行格式）：</span>
+                <textarea id="http-curl-input" class="http-textarea" style="min-height: 90px; margin-bottom: 10px;" placeholder="curl -X POST 'https://api.example.com/v1/items' -H 'Content-Type: application/json' -d '{&quot;key&quot;:&quot;value&quot;}'"></textarea>
+                <div class="row" style="margin-bottom: 0;">
+                    <button class="small-btn" onclick="importCurlCommand()">解析并填充</button>
+                    <button class="secondary small-btn" onclick="toggleCurlImport(false)">取消</button>
+                </div>
+            </div>
+
+            <div class="row checkbox-group" style="margin-bottom: 12px;">
+                <label><input type="checkbox" id="http-use-proxy" checked> 通过后端走 VPN 代理（请求 127.0.0.1/localhost 时自动直连）</label>
+                <button class="secondary" style="padding: 6px 12px; font-size: 0.84rem;" onclick="formatHttpJsonField('http-headers')">格式化 Headers JSON</button>
+                <button class="secondary" style="padding: 6px 12px; font-size: 0.84rem;" onclick="formatHttpJsonField('http-body')">格式化 Body JSON</button>
+            </div>
+
+            <div style="margin-bottom: 14px;">
+                <div class="kv-header-toolbar">
+                    <span class="label" style="margin-bottom: 0;">Query 参数 (Params，所有请求方法均适用)</span>
+                    <button class="preset-btn small-btn" onclick="addQueryKvRow('', '')">+ 添加 Query 参数</button>
+                </div>
+                <div class="kv-box" id="http-query-kv-list" style="max-height: 150px; margin-bottom: 0;"></div>
+            </div>
+
+            <div class="split-grid">
+                <div>
+                    <div class="kv-header-toolbar">
+                        <span class="label" style="margin-bottom: 0;">请求头（逐行加参数/值，或直接改 JSON）</span>
+                        <div class="kv-header-actions">
+                            <button class="preset-btn small-btn" onclick="addHeaderRow('', '')">+ 添加请求头</button>
+                            <button class="secondary small-btn" onclick="syncJsonToKvRows()">JSON ➔ 列表</button>
+                        </div>
+                    </div>
+                    <div class="kv-box" id="http-kv-list"></div>
+
+                    <span class="label">请求头 JSON 原文：</span>
+                    <textarea id="http-headers" class="http-textarea" oninput="syncJsonToKvRows(true)">{"Content-Type": "application/json"}</textarea>
+                    <div class="kv-status" id="http-headers-status"></div>
+                </div>
+                <div>
+                    <div class="kv-header-toolbar">
+                        <span class="label" style="margin-bottom: 0;">请求体 (GET/DELETE 可留空)</span>
+                        <select id="http-body-type" onchange="onBodyTypeChange()" style="width: auto; padding: 4px 10px; font-size: 0.84rem;">
+                            <option value="none">none</option>
+                            <option value="form-data">form-data</option>
+                            <option value="x-www-form-urlencoded">x-www-form-urlencoded</option>
+                            <option value="json" selected>JSON</option>
+                        </select>
+                    </div>
+                    <div id="http-body-none-tip" style="display: none; color: var(--text-muted); font-size: 0.88rem; padding: 16px; border: 1px dashed var(--border); border-radius: 6px;">
+                        当前选择 none，发送请求时不包含请求体。
+                    </div>
+                    <div id="http-body-kv-wrap" style="display: none;">
+                        <div class="row" style="margin-bottom: 8px;">
+                            <button class="preset-btn small-btn" onclick="addBodyKvRow('', '')">+ 添加参数</button>
+                        </div>
+                        <div class="kv-box" id="http-body-kv-list" style="max-height: 250px;"></div>
+                    </div>
+                    <textarea id="http-body" class="http-textarea" style="min-height: 292px;" placeholder='{"key": "value"}'></textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="http-meta" id="http-meta">
+                <span class="badge badge-info">就绪</span>
+                <span style="color: var(--text-muted); font-size: 0.84rem;">点击“发送请求”查看响应结果</span>
+            </div>
+            <div class="row" style="margin-bottom: 10px;">
+                <button id="tab-res-body" class="preset-btn small-btn" onclick="switchHttpResTab('body')">响应体</button>
+                <button id="tab-res-headers" class="secondary small-btn" onclick="switchHttpResTab('headers')">响应头</button>
+                <button class="secondary small-btn" style="margin-left: auto;" onclick="copyActiveHttpRes()">复制当前内容</button>
+            </div>
+            <textarea id="http-res-body" class="http-res-textarea" readonly placeholder="响应内容将显示在这里..."></textarea>
+            <textarea id="http-res-headers" class="http-res-textarea" style="display: none;" readonly placeholder="响应头将显示在这里..."></textarea>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="toast">已复制到剪贴板</div>
+
+<script>
+    let lastUnifiedDiff = '';
+    let isDraggingMinimap = false;
+    let headerRowsData = [{ enabled: true, key: 'Content-Type', value: 'application/json' }];
+
+    function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.innerText = msg;
+        el.classList.add('show');
+        setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    function getSelectedTimezone() {
+        return document.getElementById('tz-select')?.value || 'Asia/Singapore';
+    }
+
+    function formatNowInTimezone(tz) {
+        try {
+            return new Intl.DateTimeFormat('sv-SE', {
+                timeZone: tz,
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            }).format(new Date());
+        } catch (e) {
+            return new Date().toISOString().slice(0, 19).replace('T', ' ');
+        }
+    }
+
+    function setNowDateInput() {
+        document.getElementById('date-input').value = formatNowInTimezone(getSelectedTimezone());
+    }
+
+    function onTimezoneChange() {
+        const tz = getSelectedTimezone();
+        setNowDateInput();
+        const tsVal = document.getElementById('ts-input').value.trim();
+        const dateVal = document.getElementById('date-input').value.trim();
+        if (tsVal) convertTs('to_date');
+        if (dateVal) convertTs('to_ts');
+        showToast('已切换时区: ' + tz);
+    }
+
+    function switchTab(tabName, el) {
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        el.classList.add('active');
+        document.getElementById('panel-' + tabName).classList.add('active');
+        if (tabName === 'diff') {
+            setTimeout(syncMinimapViewport, 0);
+        }
+    }
+
+    function copyText(text) {
+        if (!text || text.includes('等待') || text.includes('点击') || text === '-') return;
+        navigator.clipboard.writeText(text).then(() => showToast('已复制到剪贴板'));
+    }
+
+    setInterval(() => {
+        document.getElementById('live-ts').innerText = Math.floor(Date.now() / 1000);
+    }, 1000);
+    document.getElementById('live-ts').innerText = Math.floor(Date.now() / 1000);
+    setNowDateInput();
+
+    async function postApi(url, data) {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        return await res.json();
+    }
+
+    async function convertTs(mode) {
+        const timezone = getSelectedTimezone();
+        const val = mode === 'to_date' ? document.getElementById('ts-input').value : document.getElementById('date-input').value;
+        const res = await postApi('/api/timestamp', { mode, value: val, timezone });
+        if (mode === 'to_date') {
+            document.getElementById('ts-to-date-res').innerText = res.error || res.result;
+        } else {
+            document.getElementById('date-to-ts-res').innerText = res.error || res.result;
+        }
+    }
+
+    async function processJson(action) {
+        const text = document.getElementById('json-input').value;
+        const res = await postApi('/api/json', { text, action });
+        if (res.error) {
+            document.getElementById('json-err').innerText = '❌ 解析错误: ' + res.error;
+        } else {
+            document.getElementById('json-err').innerText = '';
+            document.getElementById('json-output').value = res.result;
+        }
+    }
+
+    async function processCodec(action) {
+        const type = document.getElementById('codec-type').value;
+        const text = document.getElementById('codec-input').value;
+        const res = await postApi('/api/codec', { type, action, text });
+        document.getElementById('codec-output').value = res.error ? ('错误: ' + res.error) : res.result;
+    }
+
+    async function genPassword() {
+        const res = await postApi('/api/password', {
+            length: parseInt(document.getElementById('pwd-len').value),
+            upper: document.getElementById('chk-upper').checked,
+            lower: document.getElementById('chk-lower').checked,
+            digits: document.getElementById('chk-digits').checked,
+            symbols: document.getElementById('chk-symbols').checked
+        });
+        document.getElementById('pwd-res').innerText = res.error || res.password;
+    }
+
+    async function genUuid() {
+        const res = await postApi('/api/uuid', { count: 5 });
+        document.getElementById('uuid-res').value = res.uuids.join('\n');
+    }
+
+    async function calcHash() {
+        const text = document.getElementById('hash-input').value;
+        if (!text) {
+            ['md5', 'sha1', 'sha256'].forEach(k => document.getElementById('hash-' + k).innerText = '-');
+            return;
+        }
+        const res = await postApi('/api/hash', { text });
+        document.getElementById('hash-md5').innerText = res.md5;
+        document.getElementById('hash-sha1').innerText = res.sha1;
+        document.getElementById('hash-sha256').innerText = res.sha256;
+    }
+
+    function formatUidList() {
+        const raw = document.getElementById('uid-input').value;
+        const addQuote = document.getElementById('uid-quote').checked;
+        const dedup = document.getElementById('uid-dedup').checked;
+
+        let items = raw
+            .split(/[\r\n,;\s\t]+/)
+            .map(s => s.trim().replace(/^['"]|['"]$/g, ''))
+            .filter(Boolean);
+
+        if (dedup) {
+            items = [...new Set(items)];
+        }
+
+        document.getElementById('uid-count').innerText = items.length;
+        document.getElementById('uid-output').value = addQuote
+            ? items.map(x => `'${x.replace(/'/g, "\\'")}'`).join(',')
+            : items.join(',');
+    }
+
+    function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function escapeAttr(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function renderDiffMinimap(lines) {
+        const marksEl = document.getElementById('minimap-marks');
+        const total = Math.max(lines.length, 1);
+        const html = [];
+        lines.forEach((item, idx) => {
+            if (item.type === 'add' || item.type === 'del') {
+                const topPct = (idx / total) * 100;
+                const heightPct = Math.max((1 / total) * 100, 0.8);
+                html.push(`<div class="minimap-mark ${item.type}" style="top:${topPct.toFixed(2)}%;height:${heightPct.toFixed(2)}%;"></div>`);
+            }
+        });
+        marksEl.innerHTML = html.join('');
+        syncMinimapViewport();
+    }
+
+    function syncMinimapViewport() {
+        const viewer = document.getElementById('diff-viewer');
+        const minimap = document.getElementById('diff-minimap');
+        const vp = document.getElementById('minimap-viewport');
+        if (!viewer || !minimap || !vp) return;
+
+        const mapH = minimap.clientHeight || 460;
+        const scrollH = Math.max(viewer.scrollHeight, 1);
+        const clientH = viewer.clientHeight || 460;
+        const vpH = Math.max(Math.min((clientH / scrollH) * mapH, mapH), 24);
+        const maxScrollTop = Math.max(scrollH - clientH, 1);
+        const ratio = Math.min(Math.max(viewer.scrollTop / maxScrollTop, 0), 1);
+        const maxTop = Math.max(mapH - vpH, 0);
+
+        vp.style.height = `${vpH}px`;
+        vp.style.top = `${ratio * maxTop}px`;
+    }
+
+    function scrollViewerByRatio(ratio) {
+        const viewer = document.getElementById('diff-viewer');
+        const maxScrollTop = Math.max(viewer.scrollHeight - viewer.clientHeight, 0);
+        viewer.scrollTop = Math.min(Math.max(ratio, 0), 1) * maxScrollTop;
+    }
+
+    function scrollByClientY(clientY) {
+        const minimap = document.getElementById('diff-minimap');
+        if (!minimap) return;
+        const rect = minimap.getBoundingClientRect();
+        const ratio = (clientY - rect.top) / Math.max(rect.height, 1);
+        scrollViewerByRatio(ratio);
+    }
+
+    function jumpByMinimap(e) { scrollByClientY(e.clientY); }
+    function startMinimapDrag(e) { isDraggingMinimap = true; scrollByClientY(e.clientY); }
+    function startMinimapTouch(e) {
+        if (!e.touches || !e.touches.length) return;
+        isDraggingMinimap = true;
+        scrollByClientY(e.touches[0].clientY);
+    }
+    function moveMinimapTouch(e) {
+        if (!isDraggingMinimap || !e.touches || !e.touches.length) return;
+        e.preventDefault();
+        scrollByClientY(e.touches[0].clientY);
+    }
+    function endMinimapTouch() { isDraggingMinimap = false; }
+
+    document.addEventListener('mousemove', (e) => { if (isDraggingMinimap) scrollByClientY(e.clientY); });
+    document.addEventListener('mouseup', () => { isDraggingMinimap = false; });
+    window.addEventListener('resize', () => {
+        if (document.getElementById('panel-diff')?.classList.contains('active')) syncMinimapViewport();
+    });
+
+    async function runDiff() {
+        const oldText = document.getElementById('diff-old').value;
+        const newText = document.getElementById('diff-new').value;
+        const ignoreWs = document.getElementById('diff-ignore-ws').checked;
+        const ignoreBlank = document.getElementById('diff-ignore-blank').checked;
+
+        const res = await postApi('/api/diff', {
+            old_text: oldText,
+            new_text: newText,
+            ignore_ws: ignoreWs,
+            ignore_blank: ignoreBlank
+        });
+
+        if (res.error) {
+            document.getElementById('diff-summary').innerHTML = `<span style="color: var(--danger);">❌ ${escapeHtml(res.error)}</span>`;
+            return;
+        }
+
+        lastUnifiedDiff = res.unified || '';
+        const stats = res.stats || { add: 0, del: 0, same: 0 };
+        document.getElementById('diff-summary').innerHTML = `
+            <span class="diff-stat-add">+ 新增 ${stats.add} 行</span>
+            <span class="diff-stat-del">- 删除 ${stats.del} 行</span>
+            <span class="diff-stat-same">未修改 ${stats.same} 行</span>
+            <span class="diff-hint">右侧标尺：绿=新增，红=删除，点击/拖动快速定位</span>
+        `;
+
+        const lines = res.lines || [];
+        if (!lines.length) {
+            document.getElementById('diff-viewer').innerHTML = `<div class="diff-line same"><span class="diff-sign"> </span>两段代码完全一致</div>`;
+            renderDiffMinimap([]);
+            return;
+        }
+
+        document.getElementById('diff-viewer').innerHTML = lines.map(item => {
+            const sign = item.type === 'add' ? '+' : (item.type === 'del' ? '-' : ' ');
+            const lineNum = item.type === 'add' ? (item.new_line ?? '') : (item.old_line ?? '');
+            return `<div class="diff-line ${item.type}"><span class="diff-lineno">${lineNum}</span><span class="diff-sign">${sign}</span><span>${escapeHtml(item.text)}</span></div>`;
+        }).join('');
+
+        renderDiffMinimap(lines);
+    }
+
+    function clearDiff() {
+        document.getElementById('diff-old').value = '';
+        document.getElementById('diff-new').value = '';
+        lastUnifiedDiff = '';
+        document.getElementById('diff-summary').innerHTML = `
+            <span class="diff-stat-same">已清空</span>
+            <span class="diff-hint">右侧标尺：绿=新增，红=删除，点击/拖动快速定位</span>
+        `;
+        document.getElementById('diff-viewer').innerHTML = `<div class="diff-line same"><span class="diff-sign"> </span>点击“开始比对”查看差异明细</div>`;
+        renderDiffMinimap([]);
+    }
+
+    // 8. 快捷请求 (HTTP 调试 + VPN 代理 + 双模式 Headers + 自适应宽度)
+    function setHeaderStatus(msg, isErr = false) {
+        const el = document.getElementById('http-headers-status');
+        if (!el) return;
+        el.innerText = msg;
+        el.classList.toggle('err', isErr);
+    }
+
+    function renderHeaderRows() {
+        const box = document.getElementById('http-kv-list');
+        if (!box) return;
+        if (!headerRowsData.length) {
+            headerRowsData = [{ enabled: true, key: '', value: '' }];
+        }
+        box.innerHTML = headerRowsData.map((row, idx) => `
+            <div class="kv-row">
+                <input type="checkbox" ${row.enabled ? 'checked' : ''} title="启用/禁用此请求头" onchange="toggleHeaderRow(${idx}, this.checked)">
+                <input type="text" placeholder="Header Name (如 Authorization)" value="${escapeAttr(row.key)}" oninput="updateHeaderRow(${idx}, 'key', this.value)">
+                <input type="text" placeholder="Header Value (如 Bearer xxx)" value="${escapeAttr(row.value)}" oninput="updateHeaderRow(${idx}, 'value', this.value)">
+                <button class="danger-btn small-btn" onclick="removeHeaderRow(${idx})" title="删除">✕</button>
+            </div>
+        `).join('');
+    }
+
+    function syncKvRowsToJson() {
+        const obj = {};
+        headerRowsData.forEach(r => {
+            if (!r.enabled) return;
+            const k = (r.key || '').trim();
+            if (k) {
+                obj[k] = r.value ?? '';
+            }
+        });
+        document.getElementById('http-headers').value = JSON.stringify(obj, null, 2);
+        setHeaderStatus(`已同步 ${Object.keys(obj).length} 个启用请求头到 JSON`, false);
+    }
+
+    function addHeaderRow(key = '', value = '') {
+        headerRowsData.push({ enabled: true, key, value });
+        renderHeaderRows();
+        syncKvRowsToJson();
+    }
+
+    function removeHeaderRow(idx) {
+        headerRowsData.splice(idx, 1);
+        renderHeaderRows();
+        syncKvRowsToJson();
+    }
+
+    function toggleHeaderRow(idx, enabled) {
+        if (!headerRowsData[idx]) return;
+        headerRowsData[idx].enabled = enabled;
+        syncKvRowsToJson();
+    }
+
+    function updateHeaderRow(idx, field, val) {
+        if (!headerRowsData[idx]) return;
+        headerRowsData[idx][field] = val;
+        syncKvRowsToJson();
+    }
+
+    function syncJsonToKvRows(silent = false) {
+        const raw = document.getElementById('http-headers').value.trim();
+        if (!raw) {
+            headerRowsData = [{ enabled: true, key: '', value: '' }];
+            renderHeaderRows();
+            setHeaderStatus('JSON 为空，已重置为单行键值对', false);
+            if (!silent) showToast('已同步到键值对列表');
+            return;
+        }
+        try {
+            const parsed = JSON.parse(raw);
+            if (typeof parsed !== 'object' || Array.isArray(parsed) || parsed === null) {
+                throw new Error('顶层必须是 JSON 对象');
+            }
+            const entries = Object.entries(parsed);
+            headerRowsData = entries.length
+                ? entries.map(([k, v]) => ({ enabled: true, key: String(k), value: v === null || v === undefined ? '' : String(v) }))
+                : [{ enabled: true, key: '', value: '' }];
+            renderHeaderRows();
+            setHeaderStatus(`已从 JSON 同步 ${entries.length} 项到键值对列表`, false);
+            if (!silent) showToast('已从 JSON 同步到键值对列表');
+        } catch (e) {
+            setHeaderStatus('JSON 暂不合法（发送时将以 JSON 为准）: ' + e.message, true);
+            if (!silent) showToast('JSON 格式无效: ' + e.message);
+        }
+    }
+
+    function setHeadersFromObject(obj) {
+        const entries = Object.entries(obj || {});
+        headerRowsData = entries.length
+            ? entries.map(([k, v]) => ({ enabled: true, key: String(k), value: String(v) }))
+            : [{ enabled: true, key: '', value: '' }];
+        renderHeaderRows();
+        syncKvRowsToJson();
+    }
+
+    renderHeaderRows();
+
+    function applyVpnPreset(kind) {
+        const vpnEl = document.getElementById('http-vpn-proxy');
+        if (kind === '7890') {
+            vpnEl.value = 'http://127.0.0.1:7890';
+            showToast('已填入 http://127.0.0.1:7890');
+        } else if (kind === 'none') {
+            vpnEl.value = '';
+            showToast('已清空代理，将直接请求');
+        }
+    }
+
+    function applyHttpPreset(preset) {
+        const methodEl = document.getElementById('http-method');
+        const urlEl = document.getElementById('http-url');
+        const bodyEl = document.getElementById('http-body');
+
+        if (preset === 'get_todo') {
+            methodEl.value = 'GET';
+            urlEl.value = 'https://jsonplaceholder.typicode.com/todos/1';
+            setHeadersFromObject({ Accept: 'application/json' });
+            bodyEl.value = '';
+        } else if (preset === 'post_json') {
+            methodEl.value = 'POST';
+            urlEl.value = 'https://jsonplaceholder.typicode.com/posts';
+            setHeadersFromObject({ 'Content-Type': 'application/json; charset=UTF-8' });
+            bodyEl.value = JSON.stringify({ title: 'DevToolbox Test', body: 'hello', userId: 1 }, null, 2);
+        } else if (preset === 'local_uuid') {
+            methodEl.value = 'POST';
+            urlEl.value = window.location.origin + '/api/uuid';
+            setHeadersFromObject({ 'Content-Type': 'application/json' });
+            bodyEl.value = JSON.stringify({ count: 3 }, null, 2);
+        }
+        showToast('已填入快捷预设');
+    }
+
+    function formatHttpJsonField(elId) {
+        const el = document.getElementById(elId);
+        const raw = el.value.trim();
+        if (!raw) return;
+        try {
+            el.value = JSON.stringify(JSON.parse(raw), null, 2);
+            if (elId === 'http-headers') {
+                syncJsonToKvRows(true);
+            }
+            showToast('JSON 已格式化');
+        } catch (e) {
+            showToast('JSON 格式无效: ' + e.message);
+        }
+    }
+
+    function prettyBodyIfJson(text) {
+        try {
+            return JSON.stringify(JSON.parse(text), null, 2);
+        } catch (_) {
+            return text;
+        }
+    }
+
+    function setHttpMeta(status, elapsedMs, modeLabel, isError = false) {
+        const badgeClass = isError || status >= 400
+            ? 'badge-err'
+            : (status >= 300 ? 'badge-warn' : 'badge-ok');
+        document.getElementById('http-meta').innerHTML = `
+            <span class="badge ${badgeClass}">状态: ${escapeHtml(String(status))}</span>
+            <span class="badge badge-info">耗时: ${escapeHtml(String(elapsedMs))} ms</span>
+            <span style="color: var(--text-muted); font-size: 0.84rem;">${escapeHtml(modeLabel)}</span>
+        `;
+    }
+
+    function toggleCurlImport(forceShow) {
+        const box = document.getElementById('http-curl-import-box');
+        const show = typeof forceShow === 'boolean' ? forceShow : box.style.display === 'none';
+        box.style.display = show ? 'block' : 'none';
+        if (show) {
+            document.getElementById('http-curl-input').focus();
+        }
+    }
+
+    async function importCurlCommand() {
+        const raw = document.getElementById('http-curl-input').value.trim();
+        if (!raw) {
+            showToast('请先粘贴 cURL 命令');
+            return;
+        }
+        const res = await postApi('/api/parse-curl', { curl: raw });
+        if (res.error) {
+            setHttpMeta('ERR', 0, 'cURL 解析失败', true);
+            document.getElementById('http-res-body').value = res.error;
+            return;
+        }
+
+        const methodSelect = document.getElementById('http-method');
+        const parsedMethod = (res.method || 'GET').toUpperCase();
+        if ([...methodSelect.options].some(opt => opt.value === parsedMethod)) {
+            methodSelect.value = parsedMethod;
+        }
+        document.getElementById('http-url').value = res.url || '';
+        document.getElementById('http-headers').value = JSON.stringify(res.headers || {}, null, 4);
+        syncJsonToKvRows(true);
+        document.getElementById('http-body').value = res.body || '';
+        toggleCurlImport(false);
+        showToast('已导入 cURL 请求');
+    }
+
+    function shellEscapeSingle(str) {
+        return "'" + String(str).replace(/'/g, "'\\''") + "'";
+    }
+
+    function exportCurlCommand() {
+        const method = document.getElementById('http-method').value || 'GET';
+        const url = document.getElementById('http-url').value.trim();
+        if (!url) {
+            showToast('请先填写请求 URL');
+            return;
+        }
+
+        let headersObj = {};
+        const rawHeaders = document.getElementById('http-headers').value.trim();
+        if (rawHeaders) {
+            try {
+                headersObj = JSON.parse(rawHeaders);
+            } catch (e) {
+                showToast('Headers JSON 格式错误，无法导出');
+                return;
+            }
+        }
+
+        const parts = [`curl -X ${method} ${shellEscapeSingle(url)}`];
+        for (const [k, v] of Object.entries(headersObj)) {
+            parts.push(`  -H ${shellEscapeSingle(`${k}: ${v}`)}`);
+        }
+
+        const body = document.getElementById('http-body').value;
+        if (method !== 'GET' && method !== 'HEAD' && body) {
+            parts.push(`  -d ${shellEscapeSingle(body)}`);
+        }
+
+        const cmd = parts.join(' \\\n');
+        navigator.clipboard.writeText(cmd).then(() => {
+            showToast('已导出并复制 cURL 命令！');
+        }).catch(() => {
+            document.getElementById('http-res-body').value = cmd;
+            showToast('已生成 cURL 到响应框（剪贴板不可用）');
+        });
+    }
+
+    let activeHttpResTab = 'body';
+
+    function switchHttpResTab(tab) {
+        activeHttpResTab = tab === 'headers' ? 'headers' : 'body';
+        const isBody = activeHttpResTab === 'body';
+        document.getElementById('http-res-body').style.display = isBody ? 'block' : 'none';
+        document.getElementById('http-res-headers').style.display = isBody ? 'none' : 'block';
+        document.getElementById('tab-res-body').className = (isBody ? 'preset-btn' : 'secondary') + ' small-btn';
+        document.getElementById('tab-res-headers').className = (!isBody ? 'preset-btn' : 'secondary') + ' small-btn';
+    }
+
+    function copyActiveHttpRes() {
+        const elId = activeHttpResTab === 'headers' ? 'http-res-headers' : 'http-res-body';
+        copyText(document.getElementById(elId).value);
+    }
+
+    function onHttpMethodChange() {
+        const method = document.getElementById('http-method').value;
+        const bodyTypeEl = document.getElementById('http-body-type');
+        if (method === 'GET' || method === 'HEAD') {
+            bodyTypeEl.value = 'none';
+        } else if (bodyTypeEl.value === 'none') {
+            bodyTypeEl.value = 'json';
+        }
+        onBodyTypeChange();
+    }
+
+    function onBodyTypeChange() {
+        const type = document.getElementById('http-body-type').value;
+        document.getElementById('http-body-none-tip').style.display = type === 'none' ? 'block' : 'none';
+        document.getElementById('http-body-kv-wrap').style.display = (type === 'form-data' || type === 'x-www-form-urlencoded') ? 'block' : 'none';
+        document.getElementById('http-body').style.display = type === 'json' ? 'block' : 'none';
+        if ((type === 'form-data' || type === 'x-www-form-urlencoded') && document.getElementById('http-body-kv-list').children.length === 0) {
+            addBodyKvRow('', '');
+        }
+    }
+
+    function addQueryKvRow(key = '', val = '') {
+        const list = document.getElementById('http-query-kv-list');
+        const row = document.createElement('div');
+        row.className = 'kv-row';
+        row.innerHTML = `
+            <input type="checkbox" checked title="启用该参数">
+            <input type="text" class="query-kv-key" value="${escapeHtml(key)}" placeholder="参数名 (Key)">
+            <input type="text" class="query-kv-val" value="${escapeHtml(val)}" placeholder="参数值 (Value)">
+            <button class="danger-btn small-btn" onclick="this.parentElement.remove()">删</button>
+        `;
+        list.appendChild(row);
+    }
+
+    function buildQueryString() {
+        const rows = [...document.querySelectorAll('#http-query-kv-list .kv-row')];
+        const params = new URLSearchParams();
+        for (const r of rows) {
+            const enabled = r.querySelector('input[type="checkbox"]').checked;
+            const k = r.querySelector('.query-kv-key').value.trim();
+            const v = r.querySelector('.query-kv-val').value;
+            if (enabled && k) params.append(k, v);
+        }
+        return params.toString();
+    }
+
+    function addBodyKvRow(key = '', val = '') {
+        const list = document.getElementById('http-body-kv-list');
+        const row = document.createElement('div');
+        row.className = 'kv-row';
+        row.innerHTML = `
+            <input type="checkbox" checked title="启用该参数">
+            <input type="text" class="body-kv-key" value="${escapeHtml(key)}" placeholder="参数名 (Key)">
+            <input type="text" class="body-kv-val" value="${escapeHtml(val)}" placeholder="参数值 (Value)">
+            <button class="danger-btn small-btn" onclick="this.parentElement.remove()">删</button>
+        `;
+        list.appendChild(row);
+    }
+
+    function buildHttpBodyPayload(headersObj) {
+        const type = document.getElementById('http-body-type').value;
+        const nextHeaders = { ...headersObj };
+        if (type === 'none') {
+            return { body: '', headers: nextHeaders };
+        }
+        if (type === 'json') {
+            return { body: document.getElementById('http-body').value, headers: nextHeaders };
+        }
+
+        const rows = [...document.querySelectorAll('#http-body-kv-list .kv-row')];
+        const pairs = [];
+        for (const r of rows) {
+            const enabled = r.querySelector('input[type="checkbox"]').checked;
+            const k = r.querySelector('.body-kv-key').value.trim();
+            const v = r.querySelector('.body-kv-val').value;
+            if (enabled && k) pairs.push([k, v]);
+        }
+
+        if (type === 'x-www-form-urlencoded') {
+            const params = new URLSearchParams();
+            for (const [k, v] of pairs) params.append(k, v);
+            nextHeaders['Content-Type'] = 'application/x-www-form-urlencoded';
+            return { body: params.toString(), headers: nextHeaders };
+        }
+
+        if (type === 'form-data') {
+            const boundary = '----DevToolboxBoundary' + Math.random().toString(16).slice(2);
+            const lines = [];
+            for (const [k, v] of pairs) {
+                lines.push(`--${boundary}`);
+                lines.push(`Content-Disposition: form-data; name="${k.replace(/"/g, '\\"')}"`);
+                lines.push('');
+                lines.push(v);
+            }
+            lines.push(`--${boundary}--`, '');
+            nextHeaders['Content-Type'] = `multipart/form-data; boundary=${boundary}`;
+            return { body: lines.join('\r\n'), headers: nextHeaders };
+        }
+
+        return { body: '', headers: nextHeaders };
+    }
+
+    async function sendHttpRequest() {
+        const method = document.getElementById('http-method').value;
+        const url = document.getElementById('http-url').value.trim();
+        const rawHeaders = document.getElementById('http-headers').value.trim();
+        const body = document.getElementById('http-body').value;
+        const useProxy = document.getElementById('http-use-proxy').checked;
+        const vpnProxy = document.getElementById('http-vpn-proxy').value.trim();
+
+        if (!url) {
+            setHttpMeta('ERR', 0, '参数校验失败', true);
+            document.getElementById('http-res-body').value = '请输入请求 URL';
+            return;
+        }
+
+        let headersObj = {};
+        if (rawHeaders) {
+            try {
+                headersObj = JSON.parse(rawHeaders);
+                if (typeof headersObj !== 'object' || Array.isArray(headersObj) || headersObj === null) {
+                    throw new Error('Headers 必须是 JSON 对象');
+                }
+            } catch (e) {
+                setHttpMeta('ERR', 0, 'Headers 解析失败', true);
+                document.getElementById('http-res-body').value = '请求头 JSON 格式错误: ' + e.message;
+                return;
+            }
+        }
+
+        const payload = buildHttpBodyPayload(headersObj);
+        const finalBody = ['GET', 'HEAD'].includes(method) ? '' : payload.body;
+        headersObj = payload.headers;
+
+        let finalUrl = url;
+        const queryString = buildQueryString();
+        if (queryString) {
+            finalUrl += (finalUrl.includes('?') ? '&' : '?') + queryString;
+        }
+
+        document.getElementById('http-meta').innerHTML = `<span class="badge badge-info">请求中...</span>`;
+        const startTime = performance.now();
+
+        if (useProxy) {
+            const res = await postApi('/api/http-request', {
+                method,
+                url: finalUrl,
+                headers: headersObj,
+                body: finalBody,
+                proxy: vpnProxy
+            });
+            const elapsed = res.elapsed_ms ?? Math.round(performance.now() - startTime);
+            const modeDesc = res.mode || (vpnProxy ? `VPN 代理 (${vpnProxy})` : '后端直连转发');
+            if (res.error) {
+                setHttpMeta('请求失败', elapsed, modeDesc, true);
+                document.getElementById('http-res-headers').value = '';
+                document.getElementById('http-res-body').value = res.error;
+                return;
+            }
+            setHttpMeta(res.status, elapsed, modeDesc, res.status >= 400);
+            document.getElementById('http-res-headers').value = JSON.stringify(res.headers || {}, null, 2);
+            document.getElementById('http-res-body').value = prettyBodyIfJson(res.body || '');
+            return;
+        }
+
+        try {
+            const fetchOpts = { method, headers: headersObj };
+            if (!['GET', 'HEAD'].includes(method) && body.trim() !== '') {
+                fetchOpts.body = body;
+            }
+            const resp = await fetch(url, fetchOpts);
+            const elapsed = Math.round(performance.now() - startTime);
+            const text = await resp.text();
+            const resHeaders = {};
+            resp.headers.forEach((v, k) => { resHeaders[k] = v; });
+
+            setHttpMeta(`${resp.status} ${resp.statusText || ''}`.trim(), elapsed, '浏览器直连', !resp.ok);
+            document.getElementById('http-res-headers').value = JSON.stringify(resHeaders, null, 2);
+            document.getElementById('http-res-body').value = prettyBodyIfJson(text);
+        } catch (e) {
+            const elapsed = Math.round(performance.now() - startTime);
+            setHttpMeta('CORS / 网络错误', elapsed, '浏览器直连', true);
+            document.getElementById('http-res-headers').value = '';
+            document.getElementById('http-res-body').value = '请求失败: ' + e.message + '\n提示：可勾选“通过后端走 VPN 代理”重试。';
+        }
+    }
+</script>
+</body>
+</html>
