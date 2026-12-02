@@ -258,6 +258,7 @@
     <div class="nav-item" onclick="switchTab('uid', this)">🔢 UID 批量分隔</div>
     <div class="nav-item" onclick="switchTab('diff', this)">🔍 代码段比对</div>
     <div class="nav-item" onclick="switchTab('http', this)">🚀 快捷请求</div>
+    <div class="nav-item" onclick="switchTab('qrcode', this)">📱 二维码生成/识别</div>
 </div>
 
 <div class="main">
@@ -552,10 +553,47 @@
             <textarea id="http-res-headers" class="http-res-textarea" style="display: none;" readonly placeholder="响应头将显示在这里..."></textarea>
         </div>
     </div>
+
+    <!-- 9. 二维码生成与识别 -->
+    <div id="panel-qrcode" class="panel">
+        <h2>📱 二维码生成与识别</h2>
+        <div class="split-grid">
+            <div class="card">
+                <span class="label">输入要生成二维码的文本或 URL：</span>
+                <textarea id="qr-input" class="http-textarea" placeholder="https://example.com 或任意文本..."></textarea>
+                <div class="row" style="margin-top: 12px;">
+                    <select id="qr-size" style="width: auto;">
+                        <option value="180">180 x 180</option>
+                        <option value="240" selected>240 x 240</option>
+                        <option value="320">320 x 320</option>
+                    </select>
+                    <button onclick="generateQrCode()">生成二维码</button>
+                    <button class="secondary" onclick="downloadQrCode()">下载 PNG</button>
+                </div>
+                <div style="display: flex; justify-content: center; align-items: center; min-height: 260px; background: var(--bg-color); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+                    <canvas id="qr-canvas" style="max-width: 100%; border-radius: 4px;"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <span class="label">上传二维码图片，或在此页面按 Ctrl+V 粘贴截图：</span>
+                <div class="row">
+                    <input type="file" id="qr-file" accept="image/*" onchange="decodeQrFromFile(this.files[0])" style="padding: 8px;">
+                </div>
+                <div class="row" style="margin-bottom: 8px;">
+                    <span class="label" style="margin-bottom: 0;">识别结果：</span>
+                    <button class="secondary small-btn" style="margin-left: auto;" onclick="copyText(document.getElementById('qr-result').value)">复制结果</button>
+                </div>
+                <textarea id="qr-result" class="http-res-textarea" readonly placeholder="识别到的文本或链接将显示在这里..."></textarea>
+            </div>
+        </div>
+    </div>
 </div>
 
 <div id="toast" class="toast">已复制到剪贴板</div>
 
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 <script>
     let lastUnifiedDiff = '';
     let isDraggingMinimap = false;
@@ -617,6 +655,74 @@
         if (!text || text.includes('等待') || text.includes('点击') || text === '-') return;
         navigator.clipboard.writeText(text).then(() => showToast('已复制到剪贴板'));
     }
+
+    function generateQrCode() {
+        const text = document.getElementById('qr-input').value.trim();
+        const size = parseInt(document.getElementById('qr-size').value, 10) || 240;
+        const canvas = document.getElementById('qr-canvas');
+        if (!text) {
+            showToast('请输入要生成二维码的内容');
+            return;
+        }
+        if (typeof QRCode === 'undefined') {
+            showToast('二维码库加载失败，请检查网络');
+            return;
+        }
+        QRCode.toCanvas(canvas, text, { width: size, margin: 2 }, (err) => {
+            if (err) showToast('生成失败: ' + err.message);
+            else showToast('二维码已生成');
+        });
+    }
+
+    function downloadQrCode() {
+        const canvas = document.getElementById('qr-canvas');
+        if (!canvas.width || !canvas.height) {
+            showToast('请先生成二维码');
+            return;
+        }
+        const link = document.createElement('a');
+        link.download = 'qrcode.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+    }
+
+    function decodeQrFromFile(file) {
+        if (!file) return;
+        if (typeof jsQR === 'undefined') {
+            document.getElementById('qr-result').value = '二维码识别库加载失败，请检查网络';
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = img.width;
+                canvas.height = img.height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0);
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const code = jsQR(imageData.data, imageData.width, imageData.height);
+                document.getElementById('qr-result').value = code ? code.data : '未识别到有效二维码，请尝试更清晰的图片';
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    document.addEventListener('paste', (e) => {
+        const qrPanel = document.getElementById('panel-qrcode');
+        if (!qrPanel || !qrPanel.classList.contains('active')) return;
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (const item of items) {
+            if (item.type.startsWith('image/')) {
+                decodeQrFromFile(item.getAsFile());
+                showToast('已从剪贴板读取图片并识别');
+                break;
+            }
+        }
+    });
 
     setInterval(() => {
         document.getElementById('live-ts').innerText = Math.floor(Date.now() / 1000);
