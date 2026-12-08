@@ -253,7 +253,7 @@
     <div class="nav-item active" onclick="switchTab('timestamp', this)">🕒 时间戳转换</div>
     <div class="nav-item" onclick="switchTab('json', this)">📦 JSON 格式化/压缩</div>
     <div class="nav-item" onclick="switchTab('codec', this)">🔄 编码 / 解码</div>
-    <div class="nav-item" onclick="switchTab('crypto', this)">🔐 随机密码 & UUID</div>
+    <div class="nav-item" onclick="switchTab('crypto', this)">🔐 密码 / UUID / JWT 密钥</div>
     <div class="nav-item" onclick="switchTab('hash', this)">🛡️ 哈希摘要 (Hash)</div>
     <div class="nav-item" onclick="switchTab('uid', this)">🔢 UID 批量分隔</div>
     <div class="nav-item" onclick="switchTab('diff', this)">🔍 代码段比对</div>
@@ -347,7 +347,7 @@
 
     <!-- 4. 随机密码 & UUID 面板 -->
     <div id="panel-crypto" class="panel">
-        <h2>🔐 高强度随机密码 & UUID 生成</h2>
+        <h2>🔐 密码、UUID 与 JWT 密钥生成</h2>
         <div class="card">
             <span class="label">密码长度：<strong id="pwd-len-val">16</strong> 位</span>
             <input type="range" id="pwd-len" min="6" max="64" value="16" oninput="document.getElementById('pwd-len-val').innerText=this.value" style="width: 100%; margin-bottom: 15px;">
@@ -370,6 +370,22 @@
                 <button onclick="genUuid()">生成 5 个 UUID</button>
             </div>
             <textarea id="uuid-res" readonly style="min-height: 120px;"></textarea>
+        </div>
+
+        <div class="card">
+            <label class="label" for="jwt-algorithm">JWT 签名算法</label>
+            <div class="row">
+                <select id="jwt-algorithm" onchange="document.getElementById('jwt-secret').value = ''">
+                    <option value="32">HS256</option>
+                    <option value="48">HS384</option>
+                    <option value="64">HS512</option>
+                </select>
+                <button onclick="generateJwtSecret()">生成 JWT 密钥</button>
+                <button class="secondary" onclick="copyJwtSecret()">复制密钥</button>
+            </div>
+            <label class="label" for="jwt-secret">JWT 密钥（十六进制）</label>
+            <textarea id="jwt-secret" readonly rows="3" spellcheck="false" autocomplete="off" aria-describedby="jwt-secret-help"></textarea>
+            <small id="jwt-secret-help">密钥在浏览器内生成。可直接作为字符串使用，或按应用要求解码为字节。签名和验证须使用相同的密钥表示。</small>
         </div>
     </div>
 
@@ -782,6 +798,31 @@
     async function genUuid() {
         const res = await postApi('/api/uuid', { count: 5 });
         document.getElementById('uuid-res').value = res.uuids.join('\n');
+    }
+
+    function generateJwtSecret() {
+        const byteLength = Number(document.getElementById('jwt-algorithm').value);
+        const output = document.getElementById('jwt-secret');
+        output.value = '';
+        try {
+            const bytes = window.crypto.getRandomValues(new Uint8Array(byteLength));
+            output.value = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+        } catch {
+            showToast('生成密钥失败，请使用支持 Web Crypto 的浏览器');
+        }
+    }
+
+    async function copyJwtSecret() {
+        const output = document.getElementById('jwt-secret');
+        if (!output.value) return;
+        try {
+            await navigator.clipboard.writeText(output.value);
+            showToast('已复制到剪贴板');
+        } catch {
+            output.focus();
+            output.select();
+            showToast('请手动复制已选中的密钥');
+        }
     }
 
     async function calcHash() {
