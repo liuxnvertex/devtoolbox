@@ -54,6 +54,7 @@
         .sidebar { width: 240px; background: var(--card-bg); border-right: 1px solid var(--border); padding: 20px 0; display: flex; flex-direction: column; flex-shrink: 0; max-height: 100vh; overflow-y: auto; }
         .logo { font-size: 1.25rem; font-weight: bold; color: var(--accent); padding: 0 20px 20px; border-bottom: 1px solid var(--border); margin-bottom: 15px; }
         .nav-item { padding: 12px 20px; cursor: pointer; color: var(--text-muted); transition: 0.2s; font-size: 0.95rem; white-space: nowrap; }
+        button.nav-item { background: transparent; text-align: left; font-weight: normal; border-radius: 0; }
         .nav-item:hover { background: rgba(56, 189, 248, 0.1); color: var(--text-main); }
         .nav-item.active { background: rgba(56, 189, 248, 0.15); color: var(--accent); border-right: 3px solid var(--accent); font-weight: 600; }
 
@@ -67,6 +68,9 @@
         .row { display: flex; gap: 12px; margin-bottom: 15px; align-items: center; flex-wrap: wrap; min-width: 0; }
         .split-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; width: 100%; min-width: 0; }
         .split-grid > div { min-width: 0; }
+        .length-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+        .length-stats .result-box { margin-top: 0; display: flex; flex-direction: column; justify-content: space-between; word-break: normal; overflow-wrap: anywhere; }
+        .length-stats dd { color: var(--accent); font-size: 1.5rem; font-weight: 600; }
 
         input[type="text"], input[type="number"], textarea, select {
             background: var(--bg-color); border: 1px solid var(--border); color: var(--text-main);
@@ -234,6 +238,7 @@
             h2 { font-size: 1.25rem; margin-bottom: 14px; }
             .card { padding: 14px; margin-bottom: 14px; }
             .split-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+            .length-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .http-method-select { width: 100%; }
             .http-send-btn { width: 100%; }
             .kv-row { grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; }
@@ -259,6 +264,7 @@
     <div class="nav-item" onclick="switchTab('diff', this)">🔍 代码段比对</div>
     <div class="nav-item" onclick="switchTab('http', this)">🚀 快捷请求</div>
     <div class="nav-item" onclick="switchTab('qrcode', this)">📱 二维码生成/识别</div>
+    <button type="button" class="nav-item" onclick="switchTab('length', this)">📏 字符串长度</button>
 </div>
 
 <div class="main">
@@ -604,6 +610,38 @@
             </div>
         </div>
     </div>
+
+    <!-- 10. 字符串长度 -->
+    <div id="panel-length" class="panel">
+        <h2>📏 字符串长度</h2>
+        <div class="card">
+            <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+                <label for="length-input">输入文本</label>
+                <button class="secondary small-btn" onclick="clearLengthInput()">清空</button>
+            </div>
+            <textarea id="length-input" rows="8" spellcheck="false" autocomplete="off" aria-describedby="length-help"
+                      placeholder="输入或粘贴字符串，实时查看长度" oninput="updateStringLength()"></textarea>
+            <dl class="length-stats" aria-live="polite" aria-atomic="true">
+                <div class="result-box">
+                    <dt class="label">字符数</dt>
+                    <dd id="length-chars">0</dd>
+                </div>
+                <div class="result-box">
+                    <dt class="label">Unicode 码点数</dt>
+                    <dd id="length-points">0</dd>
+                </div>
+                <div class="result-box">
+                    <dt class="label">JS 长度（UTF-16）</dt>
+                    <dd id="length-js">0</dd>
+                </div>
+                <div class="result-box">
+                    <dt class="label">UTF-8 字节数</dt>
+                    <dd id="length-bytes">0</dd>
+                </div>
+            </dl>
+            <small id="length-help" class="label">空格和换行均计入长度，换行按 LF 计算。组合表情（如 👩‍💻）算 1 个字符。</small>
+        </div>
+    </div>
 </div>
 
 <div id="toast" class="toast">已复制到剪贴板</div>
@@ -670,6 +708,32 @@
     function copyText(text) {
         if (!text || text.includes('等待') || text.includes('点击') || text === '-') return;
         navigator.clipboard.writeText(text).then(() => showToast('已复制到剪贴板'));
+    }
+
+    const graphemeSegmenter = typeof Intl.Segmenter === 'function'
+        ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+        : null;
+
+    function countItems(iterable) {
+        let count = 0;
+        for (const _ of iterable) count++;
+        return count;
+    }
+
+    function updateStringLength() {
+        const text = document.getElementById('length-input').value;
+        document.getElementById('length-chars').textContent = graphemeSegmenter
+            ? countItems(graphemeSegmenter.segment(text)) : (text ? '不支持' : 0);
+        document.getElementById('length-points').textContent = countItems(text);
+        document.getElementById('length-js').textContent = text.length;
+        document.getElementById('length-bytes').textContent = new TextEncoder().encode(text).length;
+    }
+
+    function clearLengthInput() {
+        const input = document.getElementById('length-input');
+        input.value = '';
+        updateStringLength();
+        input.focus();
     }
 
     function generateQrCode() {
