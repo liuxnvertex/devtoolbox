@@ -12,7 +12,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from email.utils import format_datetime
+from functools import lru_cache
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 from flask import Flask, jsonify, render_template, request
 
 app = Flask(__name__)
@@ -21,6 +23,7 @@ app = Flask(__name__)
 # 后端 API 路由处理
 # ==========================================
 
+DEFAULT_TIMEZONE = 'Asia/Shanghai'
 FALLBACK_OFFSETS = {
     'Asia/Singapore': datetime.timezone(datetime.timedelta(hours=8)),
     'Asia/Shanghai': datetime.timezone(datetime.timedelta(hours=8)),
@@ -30,18 +33,70 @@ FALLBACK_OFFSETS = {
     'Europe/Berlin': datetime.timezone(datetime.timedelta(hours=1)),
     'America/New_York': datetime.timezone(datetime.timedelta(hours=-5)),
     'America/Los_Angeles': datetime.timezone(datetime.timedelta(hours=-8)),
-    'UTC': datetime.timezone.utc,
 }
 
 
+@lru_cache(maxsize=1)
+def timezone_names():
+    return sorted(available_timezones())
+
+
 def resolve_tz(tz_name: str):
-    name = (tz_name or 'Asia/Singapore').strip()
+    name = (tz_name or '').strip() or DEFAULT_TIMEZONE
+    if name.upper() == 'UTC':
+        return datetime.timezone.utc, 'UTC'
+    fixed = re.fullmatch(r'(?:UTC)?([+-])([0-9]{1,2})(?::?([0-9]{2}))?', name, re.I)
+    if fixed:
+        sign, hours, minutes = fixed.groups()
+        minutes = int(minutes or 0)
+        total = int(hours) * 60 + minutes
+        if minutes >= 60 or total > 14 * 60:
+            raise ValueError('UTC 偏移须在 -14:00 到 +14:00 之间，分钟须小于 60')
+        offset = datetime.timedelta(minutes=-total if sign == '-' else total)
+        tz = datetime.timezone(offset)
+        return tz, tz.tzname(None)
     try:
         return ZoneInfo(name), name
-    except ZoneInfoNotFoundError:
+    except (ZoneInfoNotFoundError, ValueError):
         if name in FALLBACK_OFFSETS:
-            return FALLBACK_OFFSETS[name], name
-        raise ValueError(f'不支持的时区: {name}')
+            return FALLBACK_OFFSETS[name], f'{name}（缺少时区数据，使用固定偏移）'
+        if not timezone_names():
+            raise ValueError('缺少时区数据，请安装 tzdata 或使用 UTC 偏移') from None
+        raise ValueError('时区无效，请输入城市时区（如 Asia/Dubai）或 UTC 偏移（如 UTC+08:00）') from None
+
+
+def timestamp_result(value, tz, name):
+    try:
+        timestamp = float(value)
+    except ValueError:
+        raise ValueError('请输入 10 位秒级或 13 位毫秒级时间戳') from None
+    # 按位数识别前导零，其他输入沿用原有的秒/毫秒判断，兼容小数秒。
+    if re.fullmatch(r'[+-]?[0-9]{13}', value) or abs(timestamp) > 1e11:
+        delta = datetime.timedelta(milliseconds=timestamp)
+    else:
+        delta = datetime.timedelta(seconds=timestamp)
+    epoch = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)
+    dt = (epoch + delta).astimezone(tz)
+    local = dt.replace(tzinfo=None)
+    standard = local.isoformat(' ', timespec='seconds')
+    with_ms = local.isoformat(' ', timespec='milliseconds')
+    iso = dt.isoformat(timespec='milliseconds')
+    offset = 'UTC' + iso[len(with_ms):]
+    zone = name if name == offset else f'{name}, {offset}'
+    weekday = '一二三四五六日'[dt.weekday()]
+    return {
+        'result': f'{with_ms} ({zone})',
+        'zone': zone,
+        'formats': {
+            'standard': standard,
+            'milliseconds': with_ms,
+            'slash': standard.replace('-', '/'),
+            'chinese': dt.strftime(f'%Y年%m月%d日 星期{weekday} %H:%M:%S'),
+            'compact': dt.strftime('%Y%m%d%H%M%S'),
+            'iso8601': iso,
+            'rfc2822': format_datetime(dt),
+        },
+    }
 
 
 def is_loopback_host(host: str) -> bool:
@@ -85,7 +140,7 @@ def build_opener_with_proxy(proxy_url: str, target_host: str):
 
 @app.route('/')
 def index():
-    return render_template('index.html')
+    return render_template('index.html', timezones=timezone_names())
 
 
 @app.route('/api/timestamp', methods=['POST'])
@@ -93,20 +148,13 @@ def api_timestamp():
     data = request.get_json(silent=True) or {}
     mode = data.get('mode')
     val = str(data.get('value', '')).strip()
-    tz_name = str(data.get('timezone', 'Asia/Singapore')).strip()
+    tz_name = str(data.get('timezone') or '')
     if not val:
         return jsonify({'error': '输入不能为空'})
     try:
         tz, resolved_name = resolve_tz(tz_name)
         if mode == 'to_date':
-            ts = float(val)
-            if abs(ts) > 1e11:
-                ts /= 1000.0
-            dt = datetime.datetime.fromtimestamp(ts, tz=tz)
-            offset_str = dt.strftime('%z')
-            if len(offset_str) == 5:
-                offset_str = f"{offset_str[:3]}:{offset_str[3:]}"
-            return jsonify({'result': f"{dt.strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]} ({resolved_name}, UTC{offset_str})"})
+            return jsonify(timestamp_result(val, tz, resolved_name))
         else:
             dt = datetime.datetime.strptime(val, '%Y-%m-%d %H:%M:%S').replace(tzinfo=tz)
             ts = int(dt.timestamp())

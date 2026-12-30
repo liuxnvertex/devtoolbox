@@ -108,6 +108,23 @@
 
         .live-clock { font-size: 1.8rem; font-weight: bold; color: var(--success); font-family: monospace; }
         .result-box { background: var(--bg-color); padding: 12px; border-radius: 6px; border: 1px solid var(--border); margin-top: 10px; word-break: break-all; font-family: monospace; position: relative; }
+        .ts-toolbar { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; }
+        .ts-toolbar .row { margin-bottom: 0; }
+        #tz-select { flex: 1 1 280px; }
+        #tz-custom { margin-top: 10px; }
+        #ts-to-date-res { word-break: normal; overflow-wrap: anywhere; }
+        .ts-zone { color: var(--accent); padding-bottom: 10px; font-size: 0.9rem; }
+        .ts-format { display: grid; grid-template-columns: 7rem minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 7px 0; border-top: 1px solid var(--border); }
+        .ts-format:last-child { padding-bottom: 0; }
+        .ts-format span { color: var(--text-muted); font-size: 0.9rem; }
+        .ts-format code { user-select: all; font-family: "Fira Code", Consolas, monospace; font-size: 0.95rem; }
+        @media (max-width: 1120px) {
+            .ts-toolbar { grid-template-columns: minmax(0, 1fr); gap: 0; }
+        }
+        @media (max-width: 600px) {
+            .ts-format { grid-template-columns: minmax(0, 1fr) auto; gap: 5px; padding: 10px 0; }
+            .ts-format code { grid-column: 1 / -1; grid-row: 2; }
+        }
         .label { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 6px; display: block; }
         .checkbox-group { display: flex; gap: 15px; flex-wrap: wrap; }
         .checkbox-group label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
@@ -274,49 +291,58 @@
     <!-- 1. 时间戳面板 -->
     <div id="panel-timestamp" class="panel active">
         <h2>🕒 Unix 时间戳转换</h2>
-        <div class="card">
-            <span class="label">目标时区选择：</span>
-            <div class="row" style="margin-bottom: 0;">
-                <select id="tz-select" onchange="onTimezoneChange()" style="max-width: 380px;">
-                    <option value="Asia/Singapore" selected>新加坡时间 (Asia/Singapore, UTC+8)</option>
-                    <option value="Asia/Shanghai">北京时间 (Asia/Shanghai, UTC+8)</option>
-                    <option value="Asia/Tokyo">东京时间 (Asia/Tokyo, UTC+9)</option>
-                    <option value="Asia/Kolkata">印度标准时间 (Asia/Kolkata, UTC+5:30)</option>
-                    <option value="Europe/London">伦敦时间 (Europe/London, UTC+0/BST)</option>
-                    <option value="Europe/Berlin">柏林时间 (Europe/Berlin, UTC+1/CEST)</option>
-                    <option value="America/New_York">纽约时间 (America/New_York, UTC-5/EDT)</option>
-                    <option value="America/Los_Angeles">洛杉矶时间 (America/Los_Angeles, UTC-8/PDT)</option>
-                    <option value="UTC">协调世界时 (UTC, +00:00)</option>
-                </select>
-                <button class="secondary" onclick="setNowDateInput()">填入当前时区时间</button>
+        <div class="ts-toolbar">
+            <div class="card">
+                <label class="label" for="tz-select">目标时区</label>
+                <div class="row">
+                    <select id="tz-select" onchange="onTimezoneChange()">
+                        <option value="Asia/Shanghai" selected>北京时间 (Asia/Shanghai, UTC+8)</option>
+                        <option value="Asia/Singapore">新加坡时间 (Asia/Singapore, UTC+8)</option>
+                        <option value="Asia/Tokyo">东京时间 (Asia/Tokyo, UTC+9)</option>
+                        <option value="Asia/Kolkata">印度标准时间 (Asia/Kolkata, UTC+5:30)</option>
+                        <option value="Europe/London">伦敦时间 (Europe/London, UTC+0/BST)</option>
+                        <option value="Europe/Berlin">柏林时间 (Europe/Berlin, UTC+1/CEST)</option>
+                        <option value="America/New_York">纽约时间 (America/New_York, UTC-5/EDT)</option>
+                        <option value="America/Los_Angeles">洛杉矶时间 (America/Los_Angeles, UTC-8/PDT)</option>
+                        <option value="UTC">协调世界时 (UTC, +00:00)</option>
+                        <option value="custom">自定义时区（城市或 UTC 偏移）</option>
+                    </select>
+                    <button class="secondary" onclick="setNowDateInput()">填入当前时区时间</button>
+                </div>
+                <input type="text" id="tz-custom" hidden list="tz-names" aria-label="自定义时区"
+                       placeholder="例如 Asia/Dubai 或 UTC+05:45" autocomplete="off" spellcheck="false"
+                       oninput="resetTsResults()" onchange="onTimezoneChange()">
+                <datalist id="tz-names">
+                    {% for name in timezones %}<option value="{{ name }}"></option>{% endfor %}
+                </datalist>
+            </div>
+            <div class="card">
+                <span class="label">当前实时 Unix 时间戳 (秒)：</span>
+                <div class="row">
+                    <div class="live-clock" id="live-ts">加载中...</div>
+                    <button class="secondary" onclick="copyCurrentTimestamp()">复制时间戳</button>
+                </div>
+                <div id="ts-copy-fallback" hidden>
+                    <label class="label" for="ts-copy-value">自动复制失败，请手动复制点击时的时间戳</label>
+                    <input type="text" id="ts-copy-value" readonly onclick="this.select()">
+                </div>
             </div>
         </div>
         <div class="card">
-            <span class="label">当前实时 Unix 时间戳 (秒)：</span>
-            <div class="row">
-                <div class="live-clock" id="live-ts">加载中...</div>
-                <button class="secondary" onclick="copyCurrentTimestamp()">复制时间戳</button>
-            </div>
-            <div id="ts-copy-fallback" hidden>
-                <label class="label" for="ts-copy-value">自动复制失败，请手动复制点击时的时间戳</label>
-                <input type="text" id="ts-copy-value" readonly onclick="this.select()">
-            </div>
+            <label class="label" for="ts-input" id="ts-to-date-label">时间戳 ➔ 所选时区时间 (支持 10位秒 / 13位毫秒)</label>
+            <form class="row" onsubmit="convertTs('to_date'); return false">
+                <input type="text" id="ts-input" inputmode="numeric" placeholder="输入时间戳，例如: 1735689600" style="flex: 1;">
+                <button type="submit">转换</button>
+            </form>
+            <div class="result-box" id="ts-to-date-res" aria-live="polite">等待转换...</div>
         </div>
         <div class="card">
-            <span class="label" id="ts-to-date-label">时间戳 ➔ 所选时区时间 (支持 10位秒 / 13位毫秒)</span>
-            <div class="row">
-                <input type="text" id="ts-input" placeholder="输入时间戳，例如: 1735689600" style="flex: 1;">
-                <button onclick="convertTs('to_date')">转换</button>
-            </div>
-            <div class="result-box" id="ts-to-date-res">等待转换...</div>
-        </div>
-        <div class="card">
-            <span class="label" id="date-to-ts-label">所选时区时间 ➔ 时间戳 (格式: YYYY-MM-DD HH:MM:SS)</span>
-            <div class="row">
+            <label class="label" for="date-input" id="date-to-ts-label">所选时区时间 ➔ 时间戳 (格式: YYYY-MM-DD HH:MM:SS)</label>
+            <form class="row" onsubmit="convertTs('to_ts'); return false">
                 <input type="text" id="date-input" placeholder="例如: 2026-12-02 12:00:00" style="flex: 1;">
-                <button onclick="convertTs('to_ts')">转换</button>
-            </div>
-            <div class="result-box" id="date-to-ts-res">等待转换...</div>
+                <button type="submit">转换</button>
+            </form>
+            <div class="result-box" id="date-to-ts-res" aria-live="polite">等待转换...</div>
         </div>
     </div>
 
@@ -689,39 +715,57 @@
         setTimeout(() => el.classList.remove('show'), 1800);
     }
 
+    const tzSelect = document.getElementById('tz-select');
+    const customZone = document.getElementById('tz-custom');
+    const tsInput = document.getElementById('ts-input');
+    const dateInput = document.getElementById('date-input');
+    const tsResult = document.getElementById('ts-to-date-res');
+    const dateResult = document.getElementById('date-to-ts-res');
+    let autoDate = true;
+
     function getSelectedTimezone() {
-        return document.getElementById('tz-select')?.value || 'Asia/Singapore';
+        return tzSelect.value === 'custom' ? customZone.value.trim() : tzSelect.value;
     }
 
-    function formatNowInTimezone(tz) {
+    function resetTsResults() {
+        tsResult.textContent = dateResult.textContent = '等待转换...';
+        if (autoDate) dateInput.value = '';
+    }
+
+    tsInput.addEventListener('input', () => { tsResult.textContent = '等待转换...'; });
+    dateInput.addEventListener('input', () => {
+        autoDate = false;
+        dateResult.textContent = '等待转换...';
+    });
+
+    async function requestTimestamp(mode, value, timezone) {
+        if (!timezone) return { error: '请先填写自定义时区' };
         try {
-            return new Intl.DateTimeFormat('sv-SE', {
-                timeZone: tz,
-                year: 'numeric',
-                month: '2-digit',
-                day: '2-digit',
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-                hour12: false
-            }).format(new Date());
-        } catch (e) {
-            return new Date().toISOString().slice(0, 19).replace('T', ' ');
+            return await postApi('/api/timestamp', { mode, value, timezone });
+        } catch {
+            return { error: '时间转换失败，请检查连接后重试' };
         }
     }
 
-    function setNowDateInput() {
-        document.getElementById('date-input').value = formatNowInTimezone(getSelectedTimezone());
+    async function setNowDateInput() {
+        const timezone = getSelectedTimezone();
+        autoDate = true;
+        const res = await requestTimestamp('to_date', String(Date.now()), timezone);
+        if (!autoDate || timezone !== getSelectedTimezone()) return;
+        dateInput.value = res.error ? '' : res.formats.standard;
+        dateResult.textContent = res.error || '等待转换...';
     }
 
     function onTimezoneChange() {
-        const tz = getSelectedTimezone();
-        setNowDateInput();
-        const tsVal = document.getElementById('ts-input').value.trim();
-        const dateVal = document.getElementById('date-input').value.trim();
-        if (tsVal) convertTs('to_date');
-        if (dateVal) convertTs('to_ts');
-        showToast('已切换时区: ' + tz);
+        customZone.hidden = tzSelect.value !== 'custom';
+        resetTsResults();
+        if (!getSelectedTimezone()) {
+            customZone.focus();
+            return;
+        }
+        if (tsInput.value.trim()) convertTs('to_date');
+        if (autoDate) setNowDateInput();
+        else if (dateInput.value.trim()) convertTs('to_ts');
     }
 
     function switchTab(tabName, el) {
@@ -961,15 +1005,52 @@
         return await res.json();
     }
 
-    async function convertTs(mode) {
-        const timezone = getSelectedTimezone();
-        const val = mode === 'to_date' ? document.getElementById('ts-input').value : document.getElementById('date-input').value;
-        const res = await postApi('/api/timestamp', { mode, value: val, timezone });
-        if (mode === 'to_date') {
-            document.getElementById('ts-to-date-res').innerText = res.error || res.result;
-        } else {
-            document.getElementById('date-to-ts-res').innerText = res.error || res.result;
+    function renderTimestampFormats({ zone, formats }) {
+        const labels = {
+            standard: '标准时间', milliseconds: '含毫秒', slash: '斜杠格式',
+            chinese: '中文日期', compact: '紧凑格式', iso8601: 'ISO 8601', rfc2822: 'RFC 2822'
+        };
+        const heading = document.createElement('div');
+        heading.className = 'ts-zone';
+        heading.textContent = zone;
+        tsResult.replaceChildren(heading);
+        for (const [key, label] of Object.entries(labels)) {
+            const row = document.createElement('div');
+            row.className = 'ts-format';
+            const title = document.createElement('span');
+            title.textContent = label;
+            const value = document.createElement('code');
+            value.textContent = formats[key];
+            const copy = document.createElement('button');
+            copy.className = 'small-btn secondary';
+            copy.textContent = '复制';
+            copy.setAttribute('aria-label', '复制' + label);
+            copy.onclick = async () => {
+                if (await writeClipboardText(value.textContent)) {
+                    showToast('已复制' + label);
+                } else if (value.isConnected) {
+                    window.getSelection().selectAllChildren(value);
+                    showToast('已选中时间，请手动复制');
+                }
+            };
+            row.append(title, value, copy);
+            tsResult.append(row);
         }
+    }
+
+    async function convertTs(mode) {
+        const toDate = mode === 'to_date';
+        if (!toDate) autoDate = false;
+        const input = toDate ? tsInput : dateInput;
+        const output = toDate ? tsResult : dateResult;
+        const timezone = getSelectedTimezone();
+        const value = input.value;
+        output.textContent = '转换中...';
+        const res = await requestTimestamp(mode, value, timezone);
+        // 切换时区或编辑输入后，忽略之前的请求。
+        if (timezone !== getSelectedTimezone() || value !== input.value) return;
+        if (toDate && res.formats) renderTimestampFormats(res);
+        else output.textContent = res.error || res.result;
     }
 
     async function processJson(action) {
