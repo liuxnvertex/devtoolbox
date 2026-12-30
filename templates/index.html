@@ -112,7 +112,7 @@
         .ts-toolbar .row { margin-bottom: 0; }
         #tz-select { flex: 1 1 280px; }
         #tz-custom { margin-top: 10px; }
-        #ts-to-date-res { word-break: normal; overflow-wrap: anywhere; }
+        #ts-to-date-res, #date-to-ts-res { word-break: normal; overflow-wrap: anywhere; }
         .ts-zone { color: var(--accent); padding-bottom: 10px; font-size: 0.9rem; }
         .ts-format { display: grid; grid-template-columns: 7rem minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 7px 0; border-top: 1px solid var(--border); }
         .ts-format:last-child { padding-bottom: 0; }
@@ -124,6 +124,9 @@
         @media (max-width: 600px) {
             .ts-format { grid-template-columns: minmax(0, 1fr) auto; gap: 5px; padding: 10px 0; }
             .ts-format code { grid-column: 1 / -1; grid-row: 2; }
+        }
+        @media (max-width: 360px) {
+            #panel-timestamp form button { padding-inline: 10px; }
         }
         .label { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 6px; display: block; }
         .checkbox-group { display: flex; gap: 15px; flex-wrap: wrap; }
@@ -1005,15 +1008,17 @@
         return await res.json();
     }
 
-    function renderTimestampFormats({ zone, formats }) {
-        const labels = {
+    function renderTimestampFormats(output, { zone, formats }) {
+        const labels = output === dateResult ? {
+            seconds: '秒级时间戳', milliseconds: '毫秒级时间戳'
+        } : {
             standard: '标准时间', milliseconds: '含毫秒', slash: '斜杠格式',
             chinese: '中文日期', compact: '紧凑格式', iso8601: 'ISO 8601', rfc2822: 'RFC 2822'
         };
         const heading = document.createElement('div');
         heading.className = 'ts-zone';
         heading.textContent = zone;
-        tsResult.replaceChildren(heading);
+        output.replaceChildren(heading);
         for (const [key, label] of Object.entries(labels)) {
             const row = document.createElement('div');
             row.className = 'ts-format';
@@ -1030,11 +1035,11 @@
                     showToast('已复制' + label);
                 } else if (value.isConnected) {
                     window.getSelection().selectAllChildren(value);
-                    showToast('已选中时间，请手动复制');
+                    showToast('已选中' + label + '，请手动复制');
                 }
             };
             row.append(title, value, copy);
-            tsResult.append(row);
+            output.append(row);
         }
     }
 
@@ -1049,7 +1054,7 @@
         const res = await requestTimestamp(mode, value, timezone);
         // 切换时区或编辑输入后，忽略之前的请求。
         if (timezone !== getSelectedTimezone() || value !== input.value) return;
-        if (toDate && res.formats) renderTimestampFormats(res);
+        if (res.formats) renderTimestampFormats(output, res);
         else output.textContent = res.error || res.result;
     }
 
