@@ -99,6 +99,7 @@
         button:hover { background: var(--accent-hover); color: #fff; }
         button.secondary { background: var(--border); color: var(--text-main); }
         button.secondary:hover { background: #475569; }
+        #url-copy:disabled { background: var(--border); color: var(--text-muted); cursor: default; }
         button.preset-btn { padding: 6px 12px; font-size: 0.84rem; background: rgba(56, 189, 248, 0.14); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35); }
         button.preset-btn:hover { background: var(--accent); color: #0f172a; }
         button.small-btn { padding: 6px 10px; font-size: 0.82rem; }
@@ -266,6 +267,7 @@
     <div class="nav-item" onclick="switchTab('http', this)">🚀 快捷请求</div>
     <div class="nav-item" onclick="switchTab('qrcode', this)">📱 二维码生成/识别</div>
     <button type="button" class="nav-item" onclick="switchTab('length', this)">📏 字符串长度</button>
+    <button type="button" class="nav-item" onclick="switchTab('urls', this)">🔗 URL 提取</button>
 </div>
 
 <div class="main">
@@ -647,6 +649,28 @@
             <small id="length-help" class="label">空格和换行均计入长度，换行按 LF 计算。组合表情（如 👩‍💻）算 1 个字符。</small>
         </div>
     </div>
+
+    <!-- 11. URL 提取 -->
+    <div id="panel-urls" class="panel">
+        <h2>🔗 URL 提取</h2>
+        <div class="card">
+            <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+                <label for="url-input">原始文本</label>
+                <button class="secondary small-btn" onclick="clearUrlInput()">清空</button>
+            </div>
+            <textarea id="url-input" rows="7" spellcheck="false" autocomplete="off" aria-describedby="url-help"
+                      placeholder="粘贴聊天记录、日志或网页源码，自动提取链接" oninput="updateUrls()"></textarea>
+            <small id="url-help" class="label">支持 http://、https://、ftp:// 和 www. 开头的链接。仅在本地提取，不访问链接。</small>
+            <div class="row" style="margin-top: 16px; margin-bottom: 8px;">
+                <label for="url-output">提取结果（<span id="url-count" aria-live="polite">0 条</span>）</label>
+                <div class="checkbox-group">
+                    <label><input type="checkbox" id="url-dedup" checked onchange="updateUrls()"> 自动去重</label>
+                </div>
+                <button id="url-copy" style="margin-left: auto;" onclick="copyUrls()" disabled>复制全部</button>
+            </div>
+            <textarea id="url-output" rows="8" readonly spellcheck="false" placeholder="每行显示一条链接"></textarea>
+        </div>
+    </div>
 </div>
 
 <div id="toast" class="toast">已复制到剪贴板</div>
@@ -769,6 +793,70 @@
         input.value = '';
         updateStringLength();
         input.focus();
+    }
+
+    // 去掉句末标点和外层括号，保留路径中的成对括号以及 IPv6 地址。
+    function trimUrlToken(token) {
+        let round = 0, square = 0, end = 0;
+        for (let i = 0; i < token.length; i++) {
+            const ch = token[i];
+            if (ch === '(') round++;
+            if (ch === '[') square++;
+            if (ch === ')' && --round < 0) break;
+            if (ch === ']' && --square < 0) break;
+            if (!'.,;:!?'.includes(ch)) end = i + 1;
+        }
+        return token.slice(0, end);
+    }
+
+    function extractUrls(text) {
+        const urls = [];
+        const source = text.replace(/\\\//g, '/').replace(/[,;](?=(?:https?|ftp):\/\/|www\.)/gi, ' ');
+        const pattern = /\b(?:(?:https?|ftp):\/\/(?!\/)|www\.)[^\s<>"'`\\|{}，。！？；：、…（）【】《》“”‘’「」『』\u200b]+/gi;
+        for (const match of source.matchAll(pattern)) {
+            const url = trimUrlToken(match[0]);
+            const bare = /^www\./i.test(url);
+            if (bare && /[@./-]/.test(source[match.index - 1])) continue;
+            try {
+                // 只用 URL 校验，不改写原文中的大小写、参数、锚点或中文路径。
+                const parsed = new URL(bare ? 'https://' + url : url);
+                if (parsed.hostname && !parsed.hostname.startsWith('.')) urls.push(url);
+            } catch {
+                // 跳过无效地址，继续处理后面的链接。
+            }
+        }
+        return urls;
+    }
+
+    function updateUrls() {
+        const text = document.getElementById('url-input').value;
+        const urls = extractUrls(text);
+        const results = document.getElementById('url-dedup').checked ? [...new Set(urls)] : urls;
+        const output = document.getElementById('url-output');
+        output.value = results.join('\n');
+        output.placeholder = text.trim() ? '未找到符合条件的链接' : '每行显示一条链接';
+        document.getElementById('url-count').textContent = results.length === urls.length
+            ? results.length + ' 条' : results.length + ' 条，已去重 ' + (urls.length - results.length) + ' 条';
+        document.getElementById('url-copy').disabled = !results.length;
+    }
+
+    function clearUrlInput() {
+        const input = document.getElementById('url-input');
+        input.value = '';
+        updateUrls();
+        input.focus();
+    }
+
+    async function copyUrls() {
+        const output = document.getElementById('url-output');
+        if (!output.value) return;
+        if (await writeClipboardText(output.value)) {
+            showToast('已复制全部链接');
+        } else {
+            output.focus();
+            output.select();
+            showToast('已选中全部链接，请手动复制');
+        }
     }
 
     function generateQrCode() {
