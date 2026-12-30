@@ -28,7 +28,15 @@ class TimestampTest(unittest.TestCase):
             'iso8601': '2025-01-01T08:00:00.123+08:00',
             'rfc2822': 'Wed, 01 Jan 2025 08:00:00 +0800',
         })
-        self.assertIn('1735689600 ', self.convert('2025-01-01 08:00:00', 'to_ts')['result'])
+
+    def test_copyable_timestamps(self):
+        result = self.convert('2025-01-01 08:00:00', 'to_ts')
+        self.assertEqual(result['zone'], 'Asia/Shanghai')
+        self.assertEqual(result['formats'], {'seconds': '1735689600', 'milliseconds': '1735689600000'})
+        self.assertEqual(result['result'], '秒级 (10位): 1735689600  |  毫秒级 (13位): 1735689600000  [Asia/Shanghai]')
+        epoch = self.convert('1970-01-01 00:00:00', 'to_ts', timezone='UTC')
+        self.assertEqual(epoch['formats'], {'seconds': '0', 'milliseconds': '0'})
+        self.assertNotIn('formats', self.convert('invalid', 'to_ts'))
 
     def test_seconds_and_milliseconds(self):
         self.assertEqual(self.convert(1735689600), self.convert('1735689600000'))
@@ -48,7 +56,7 @@ class TimestampTest(unittest.TestCase):
                 result = self.convert(1735689600, timezone=zone)
                 self.assertEqual(result['formats']['iso8601'], '2025-01-01T05:45:00.000+05:45')
                 reverse = self.convert(result['formats']['standard'], 'to_ts', timezone=zone)
-                self.assertIn('1735689600000', reverse['result'])
+                self.assertEqual(reverse['formats'], {'seconds': '1735689600', 'milliseconds': '1735689600000'})
         result = self.convert(1735689600, timezone='UTC-03:30')
         self.assertEqual(result['formats']['iso8601'], '2024-12-31T20:30:00.000-03:30')
 

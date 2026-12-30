@@ -158,7 +158,11 @@ def api_timestamp():
         else:
             dt = datetime.datetime.strptime(val, '%Y-%m-%d %H:%M:%S').replace(tzinfo=tz)
             ts = int(dt.timestamp())
-            return jsonify({'result': f"秒级 (10位): {ts}  |  毫秒级 (13位): {ts * 1000}  [{resolved_name}]"})
+            return jsonify({
+                'result': f"秒级 (10位): {ts}  |  毫秒级 (13位): {ts * 1000}  [{resolved_name}]",
+                'zone': resolved_name,
+                'formats': {'seconds': str(ts), 'milliseconds': str(ts * 1000)},
+            })
     except Exception as e:
         return jsonify({'error': f'格式无法解析 ({str(e)})'})
 
