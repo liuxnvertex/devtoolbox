@@ -293,7 +293,11 @@
             <span class="label">当前实时 Unix 时间戳 (秒)：</span>
             <div class="row">
                 <div class="live-clock" id="live-ts">加载中...</div>
-                <button class="secondary" onclick="copyText(document.getElementById('live-ts').innerText)">复制时间戳</button>
+                <button class="secondary" onclick="copyCurrentTimestamp()">复制时间戳</button>
+            </div>
+            <div id="ts-copy-fallback" hidden>
+                <label class="label" for="ts-copy-value">自动复制失败，请手动复制点击时的时间戳</label>
+                <input type="text" id="ts-copy-value" readonly onclick="this.select()">
             </div>
         </div>
         <div class="card">
@@ -706,9 +710,39 @@
         }
     }
 
-    function copyText(text) {
+    async function writeClipboardText(text) {
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+                return true;
+            }
+        } catch {
+            // 剪贴板权限受限时，继续尝试复制选中的文本。
+        }
+
+        // 局域网 HTTP 页面可能没有 Clipboard API。
+        const previousFocus = document.activeElement;
+        const field = document.createElement('textarea');
+        field.value = text;
+        field.readOnly = true;
+        field.style.cssText = 'position:fixed; top:0; left:0; opacity:0; pointer-events:none';
+        document.body.appendChild(field);
+        try {
+            field.focus({ preventScroll: true });
+            field.select();
+            return document.execCommand('copy');
+        } catch {
+            return false;
+        } finally {
+            field.remove();
+            previousFocus?.focus({ preventScroll: true });
+        }
+    }
+
+    async function copyText(text) {
         if (!text || text.includes('等待') || text.includes('点击') || text === '-') return;
-        navigator.clipboard.writeText(text).then(() => showToast('已复制到剪贴板'));
+        const copied = await writeClipboardText(text);
+        showToast(copied ? '已复制到剪贴板' : '自动复制失败，请手动复制');
     }
 
     const graphemeSegmenter = typeof Intl.Segmenter === 'function'
@@ -805,10 +839,29 @@
         }
     });
 
-    setInterval(() => {
-        document.getElementById('live-ts').innerText = Math.floor(Date.now() / 1000);
-    }, 1000);
-    document.getElementById('live-ts').innerText = Math.floor(Date.now() / 1000);
+    function updateLiveTimestamp() {
+        const timestamp = String(Math.floor(Date.now() / 1000));
+        document.getElementById('live-ts').textContent = timestamp;
+        return timestamp;
+    }
+
+    async function copyCurrentTimestamp() {
+        const timestamp = updateLiveTimestamp();
+        const fallback = document.getElementById('ts-copy-fallback');
+        fallback.hidden = true;
+        if (await writeClipboardText(timestamp)) {
+            showToast('已复制时间戳 ' + timestamp);
+            return;
+        }
+        const field = document.getElementById('ts-copy-value');
+        field.value = timestamp;
+        fallback.hidden = false;
+        field.focus();
+        field.select();
+    }
+
+    setInterval(updateLiveTimestamp, 1000);
+    updateLiveTimestamp();
     setNowDateInput();
 
     async function postApi(url, data) {
